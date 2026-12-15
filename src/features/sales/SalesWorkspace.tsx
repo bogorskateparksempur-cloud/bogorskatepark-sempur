@@ -77,15 +77,19 @@ export function SalesWorkspace({role='owner'}:{role?:'owner'|'admin'|'supervisor
         supabase.from('unresolved_sale_payment_attempts').select('id,sale_id,tender_type,amount,provider_reference,created_at').order('created_at',{ascending:false}).limit(50),
       ]);
       for(const result of [outletRes,productRes,variantRes,priceRes,balanceRes,saleRes,unknownRes])if(result.error)throw result.error;
+      // `.single()` can still expose nullable data in the generated response
+      // type. Guard it once before using the active outlet ID.
+      const outlet=outletRes.data;
+      if(!outlet)throw new Error('Outlet aktif tidak ditemukan. Pastikan minimal satu outlet sudah diaktifkan.');
       const {data:userData,error:userError}=await supabase.auth.getUser();
       if(userError)throw userError;
       if(!userData.user)throw new Error('Sesi autentikasi tidak ditemukan. Silakan masuk kembali.');
-      const {data:sessionData,error:sessionError}=await supabase.from('cashier_sessions').select('id,outlet_id,opening_cash,opened_at,status').eq('outlet_id',outletRes.data.id).eq('cashier_user_id',userData.user.id).eq('status','open').maybeSingle();
+      const {data:sessionData,error:sessionError}=await supabase.from('cashier_sessions').select('id,outlet_id,opening_cash,opened_at,status').eq('outlet_id',outlet.id).eq('cashier_user_id',userData.user.id).eq('status','open').maybeSingle();
       if(sessionError)throw sessionError;
       // A tab may have crashed after reserving close but before the RPC. Clear
       // only that stale reservation, and only after the server confirms OPEN.
       if(sessionData?.status==='open')await recoverOfflineSessionClose(sessionData.id,'open');
-      setOutletId(outletRes.data.id);setCashierSession(sessionData as CashierSession|null);setProducts(productRes.data||[]);setVariants(variantRes.data||[]);setPrices(priceRes.data||[]);setBalances(balanceRes.data||[]);setSales(saleRes.data||[]);setUnknownPayments(unknownRes.data||[]);
+      setOutletId(outlet.id);setCashierSession(sessionData as CashierSession|null);setProducts(productRes.data||[]);setVariants(variantRes.data||[]);setPrices(priceRes.data||[]);setBalances(balanceRes.data||[]);setSales(saleRes.data||[]);setUnknownPayments(unknownRes.data||[]);
     }catch(e){setError(e instanceof Error?e.message:'Data penjualan gagal dimuat.');}
     finally{setLoading(false);}
   },[]);
