@@ -1,0 +1,42 @@
+{
+  "name": "bogor-collective-market-management",
+  "private": true,
+  "version": "0.7.18",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "build": "tsc -b && vite build",
+    "test": "node --test tests/*.test.mjs",
+    "typecheck": "tsc -b --pretty false",
+    "typecheck:offline": "node scripts/offline-typecheck.mjs",
+    "audit:sql": "node scripts/audit-sql-static.mjs",
+    "preview": "vite preview --host 0.0.0.0",
+    "verify:migrations": "node scripts/verify-migration-bundle.mjs",
+    "test:staging": "node scripts/run-staging-acceptance.mjs",
+    "db:replay:local": "bash scripts/test-migration-replay-local.sh",
+    "db:deploy:staging": "bash scripts/deploy-staging.sh",
+    "test:rls:staging": "bash scripts/run-rls-role-matrix.sh",
+    "test:concurrency:staging": "bash scripts/run-concurrency-idempotency.sh",
+    "test:provider-reference:staging": "bash scripts/run-provider-reference-concurrency.sh",
+    "test:reconciliation:staging": "python3 scripts/pg-run.py DATABASE_URL -- psql -X --no-psqlrc -v ON_ERROR_STOP=1 -f supabase/tests/financial_reconciliation_readonly.sql",
+    "test:backup-restore:staging": "bash scripts/backup-restore-drill.sh",
+    "test:browser:staging": "python scripts/browser-smoke.py"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "2.90.1",
+    "lucide-react": "0.468.0",
+    "react": "19.0.0",
+    "react-dom": "19.0.0"
+  },
+  "devDependencies": {
+    "@types/react": "19.0.0",
+    "@types/react-dom": "19.0.0",
+    "@vitejs/plugin-react": "4.3.4",
+    "typescript": "5.7.2",
+    "vite": "6.0.5"
+  },
+  "engines": {
+    "node": ">=20.19.0",
+    "npm": ">=10.0.0"
+  }
+}

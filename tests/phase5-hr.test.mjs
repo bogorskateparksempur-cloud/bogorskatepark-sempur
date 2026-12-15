@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+const sql=readFileSync(new URL('../supabase/migrations/202612140015_phase5_hr_payroll.sql',import.meta.url),'utf8');
+const app=readFileSync(new URL('../src/App.tsx',import.meta.url),'utf8');
+const ui=readFileSync(new URL('../src/features/hr/HRWorkspace.tsx',import.meta.url),'utf8');
+test('Phase 5 creates isolated HR and payroll records',()=>{for(const name of ['employees','employee_compensation','employee_attendance','employee_leave_requests','payroll_periods','payroll_runs','payroll_items'])assert.match(sql,new RegExp(`create table if not exists public\\.${name}`));});
+test('Compensation and payroll reads have dedicated permission boundaries',()=>{assert.match(sql,/employee_compensation_read[\s\S]*hr\.payroll\.read/);assert.match(sql,/payroll_run_read[\s\S]*hr\.payroll\.read/);assert.match(sql,/payroll_items_read[\s\S]*hr\.payroll\.read/);assert.doesNotMatch(sql,/\('staff','hr\.read'\)/);});
+test('Leave approval and payroll transitions are server-side permission checked',()=>{assert.match(sql,/decide_leave_request[\s\S]*hr\.leave\.approve/);assert.match(sql,/create_payroll_run[\s\S]*hr\.payroll\.manage/);assert.match(sql,/transition_payroll_run[\s\S]*hr\.payroll\.manage/);assert.match(sql,/guard_payroll_immutability/);});
+test('Payroll totals are database-derived and item rows cannot cross organizations',()=>{assert.match(sql,/generated always as \(base_pay \+ allowances \+ overtime_pay \+ bonus\)/);assert.match(sql,/Payroll employee organization mismatch/);assert.match(sql,/employee_compensation_org_scope/);assert.match(sql,/refresh_payroll_totals/);});
+test('HR workspace is routed from authenticated application navigation',()=>{assert.match(app,/SDM & Payroll/);assert.match(app,/HRWorkspace role=\{role\}/);assert.match(ui,/PHASE 5 \/ PEOPLE OPERATIONS/);});
