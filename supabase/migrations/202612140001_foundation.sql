@@ -140,6 +140,9 @@ begin
 end;
 $$;
 
+-- Trigger functions are invoked by PostgreSQL triggers, never exposed as RPCs.
+revoke all on function public.audit_row_change() from public, anon;
+
 create or replace function public.handle_new_auth_user()
 returns trigger
 language plpgsql security definer
@@ -156,6 +159,8 @@ begin
   return new;
 end;
 $$;
+
+revoke all on function public.handle_new_auth_user() from public, anon;
 
 drop trigger if exists on_auth_user_created_bcm on auth.users;
 create trigger on_auth_user_created_bcm

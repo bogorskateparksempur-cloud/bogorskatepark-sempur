@@ -83,6 +83,7 @@ begin
  if not found then raise exception 'Cashier session is not open'; end if;
  return new;
 end; $$;
+revoke all on function public.enforce_open_cashier_session_for_cash_payment() from public, anon;
 
 -- Replace the original owner-only POS RPCs with the same server-side logic and permission gate.
 create or replace function public.create_sale_draft(
