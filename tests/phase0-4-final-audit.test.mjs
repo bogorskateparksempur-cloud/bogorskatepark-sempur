@@ -11,7 +11,8 @@ test('release version and migration count remain consistent with audited source'
  const p=JSON.parse(fs.readFileSync(path.join(root,'package.json'),'utf8'));
  assert.match(p.version,/^\d+\.\d+\.\d+$/);
  const migrations=fs.readdirSync(path.join(root,'supabase/migrations')).filter(x=>x.endsWith('.sql')).sort();
- assert.equal(migrations.length,24);
+ assert.equal(migrations.length,25);
  assert.equal(migrations[0],'202612140001_foundation.sql');
- assert.equal(migrations.at(-1),'202612140024_phase8_pos_draft_payload_binding.sql');
+ assert.equal(migrations[23],'202612140024_phase8_pos_draft_payload_binding.sql');
+ assert.equal(migrations.at(-1),'20261215161930_bcm_security_revoke_public_execute_on_trigger_functions.sql');
 });

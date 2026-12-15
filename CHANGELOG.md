@@ -7,6 +7,10 @@
 - Fixed UTC-vs-WIB date bugs (Reports range, Settings effective time, receiving date, HR defaults).
 - Finance no longer fails to load when no active outlet exists.
 - Returns loads lines for the selected sale (bulk fetch was capped at 3,000 rows).
+- Pinned `@babel/core` 7.29.19 and `@babel/helpers` 7.29.15 through npm `overrides`; `npm install` could not resolve `@babel/helpers@^7.29.20` (ETARGET) and CI never got past installation.
+- Revoked EXECUTE from PUBLIC/anon on the four SECURITY DEFINER trigger functions: inline in migrations 001, 013 and 014, and as migration 25 (`20261215161930_bcm_security_revoke_public_execute_on_trigger_functions.sql`), which records the hardening already applied to the staging project. The chain is now 25 migrations (24 sequenced + 1 recorded from staging). The POS contract `schema_revision` stays 24 because no schema or contract changed.
+- `verify-migration-bundle.mjs`, `run-staging-acceptance.mjs` and the migration-count tests now expect 25 migrations. The staging ledger check now takes each version from the file name up to the first `_` (it sliced 12 characters, which truncates the 14-digit version of migration 25).
+- Docs dated 2026-12-15 report 24 migrations; they predate migration 25.
 - Not executed here: real build, database replay, browser tests.
 
 

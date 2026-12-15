@@ -15,7 +15,7 @@ const proposals = (await readdir(proposedDir)).filter((f) => /^P\d+_.*\.sql$/.te
 test('proposals exist, are labelled UNVERIFIED and are NOT part of the migration chain', async () => {
   assert.deepEqual(proposals.map((f) => f.slice(0, 2)), ['P1', 'P2', 'P3']);
   const chain = (await readdir(migrationsDir)).filter((f) => f.endsWith('.sql'));
-  assert.equal(chain.length, 24, 'the shipped chain must stay at 24 migrations until a proposal is replayed and promoted');
+  assert.equal(chain.length, 25, 'the shipped chain must stay at 25 migrations until a proposal is replayed and promoted');
   for (const f of proposals) {
     const sql = await readFile(join(proposedDir, f), 'utf8');
     assert.match(sql, /UNVERIFIED/);

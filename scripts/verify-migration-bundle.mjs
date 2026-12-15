@@ -8,11 +8,23 @@ const migrations = (await readdir(migrationsDir)).filter((name) => name.endsWith
 const tests = (await readdir(testsDir)).filter((name) => name.endsWith('.sql')).sort();
 const errors = [];
 
-if (migrations.length !== 24) errors.push(`Expected 24 migrations, found ${migrations.length}`);
+// The chain is 24 sequenced migrations (202612140001..202612140024) followed by migrations recorded from the
+// Supabase staging project. Migration 25 records hardening that was already applied to staging: keep its file
+// version identical to the staging ledger entry (scripts/run-staging-acceptance.mjs compares them) and rename it
+// only together with that ledger entry.
+const SEQUENCED_MIGRATIONS = 24;
+const RECORDED_STAGING_MIGRATIONS = ['20261215161930_bcm_security_revoke_public_execute_on_trigger_functions.sql'];
+const EXPECTED_MIGRATIONS = SEQUENCED_MIGRATIONS + RECORDED_STAGING_MIGRATIONS.length;
+
+if (migrations.length !== EXPECTED_MIGRATIONS) errors.push(`Expected ${EXPECTED_MIGRATIONS} migrations, found ${migrations.length}`);
 for (let i = 0; i < migrations.length; i += 1) {
-  const expected = String(i + 1).padStart(3, '0');
-  if (!migrations[i].startsWith(`202612140${expected}_`)) {
-    errors.push(`Migration sequence gap/order error at ${migrations[i]} (expected sequence ${expected})`);
+  if (i < SEQUENCED_MIGRATIONS) {
+    const expected = String(i + 1).padStart(3, '0');
+    if (!migrations[i].startsWith(`202612140${expected}_`)) {
+      errors.push(`Migration sequence gap/order error at ${migrations[i]} (expected sequence ${expected})`);
+    }
+  } else if (migrations[i] !== RECORDED_STAGING_MIGRATIONS[i - SEQUENCED_MIGRATIONS]) {
+    errors.push(`Unexpected migration at position ${i + 1}: ${migrations[i]} (expected ${RECORDED_STAGING_MIGRATIONS[i - SEQUENCED_MIGRATIONS] ?? 'no further migration'})`);
   }
   const sql = await readFile(join(migrationsDir, migrations[i]), 'utf8');
   const dollarTags = [...sql.matchAll(/\$[A-Za-z_][A-Za-z_0-9]*\$|\$\$/g)].map((m) => m[0]);

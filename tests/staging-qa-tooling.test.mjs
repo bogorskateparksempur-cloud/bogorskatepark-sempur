@@ -64,11 +64,12 @@ test('browser smoke is explicit about login and responsive checks', async () => 
   assert.match(script, /scrollWidth/);
 });
 
-test('migration replay config still includes exactly 24 ordered migrations', async () => {
+test('migration replay config still includes exactly 25 ordered migrations', async () => {
   const files = (await readdir(new URL('supabase/migrations/', root))).filter((x) => x.endsWith('.sql')).sort();
-  assert.equal(files.length, 24);
+  assert.equal(files.length, 25);
   assert.match(files[0], /^202612140001/);
-  assert.match(files.at(-1), /^202612140024/);
+  assert.match(files[23], /^202612140024/);
+  assert.match(files.at(-1), /^20261215161930_/);
 });
 
 test('PostgreSQL URL wrapper keeps credentials out of client command arguments', async () => {

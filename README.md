@@ -11,7 +11,7 @@ React 19 + TypeScript + Vite frontend with Supabase Auth/database integration.
 | Gate | Status | Notes |
 |------|--------|-------|
 | `npm test` (source-contract + static-analysis + model suite) | PASS (127/127) | Source-contract tests do **not** prove the app compiles or the SQL executes. |
-| `npm run verify:migrations`, `npm run audit:sql` | PASS | 24 ordered migrations / 23 SQL smoke inventory; static SQL only, SQL is never executed. |
+| `npm run verify:migrations`, `npm run audit:sql` | PASS | 25 ordered migrations / 23 SQL smoke inventory; static SQL only, SQL is never executed. |
 | `npm run typecheck:offline` (proxy, stubbed externals) | PASS (baseline v0.7.16: 16 errors) | Proxy only. Authoritative gate is `npm run typecheck`. |
 | `npm run typecheck`, `npm run build` (real dependencies) | **BLOCKED** | npm registry unreachable in the audit sandbox. Run on a networked machine. |
 | PostgreSQL replay, SQL smoke, RLS matrix, concurrency, reconciliation, backup/restore | **NOT RUN** | Need a disposable PostgreSQL/Supabase database. |
