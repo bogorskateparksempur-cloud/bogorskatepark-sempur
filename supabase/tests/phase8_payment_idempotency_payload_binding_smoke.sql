@@ -18,8 +18,12 @@ begin
     raise exception 'Payment replay does not bind the idempotency key to all material request fields';
   end if;
 
-  if position('perform public.assert_cashier_sale_access(p_sale_id)' in v_def)
-       > position('if found then' in v_def) then
+  -- The replay branch ("if found then") must come first; only a brand-new payment may require
+  -- an open cashier session. Both markers must exist, otherwise the order cannot be proven.
+  if position('if found then' in v_def)=0
+     or position('perform public.assert_cashier_sale_access(p_sale_id)' in v_def)=0
+     or position('perform public.assert_cashier_sale_access(p_sale_id)' in v_def)
+          < position('if found then' in v_def) then
     raise exception 'Matching idempotent replay must be resolved before requiring an open cashier session';
   end if;
 
