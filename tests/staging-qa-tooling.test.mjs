@@ -60,16 +60,23 @@ test('backup restore requires distinct targets and validates checksum and restor
 test('browser smoke is explicit about login and responsive checks', async () => {
   const script = await read('scripts/browser-smoke.py');
   assert.match(script, /Selamat datang/);
-  assert.match(script, /POS Kasir/);
+  assert.match(script, /Retur & Refund/);
   assert.match(script, /scrollWidth/);
 });
 
-test('migration replay config still includes exactly 25 ordered migrations', async () => {
+test('migration replay config still includes exactly 27 ordered migrations', async () => {
   const files = (await readdir(new URL('supabase/migrations/', root))).filter((x) => x.endsWith('.sql')).sort();
-  assert.equal(files.length, 25);
+  assert.equal(files.length, 27);
   assert.match(files[0], /^202612140001/);
-  assert.match(files[23], /^202612140024/);
-  assert.match(files.at(-1), /^20261215161930_/);
+  assert.match(files.at(-3), /^20261215161930/);
+  assert.match(files.at(-2), /^20261215162000/);
+  assert.match(files.at(-1), /^20261216100000/);
+});
+
+test('staging migration ledger preserves full timestamps for follow-on migrations', async () => {
+  const runner = await read('scripts/run-staging-acceptance.mjs');
+  assert.match(runner, /name\.match\(/);
+  assert.match(runner, /\\d\{14\}\|\\d\{12\}/);
 });
 
 test('PostgreSQL URL wrapper keeps credentials out of client command arguments', async () => {

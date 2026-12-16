@@ -1,9 +1,9 @@
 # BCM POS Integration Contract v1
 
-Release target: BCM Management System 0.7.14  
+Release target: BCM Management System 0.7.18  
 Contract ID: `bcm.pos`  
 Contract version: `1`  
-Required database schema revision: `24`
+Required database schema revision: `25`
 
 ## 1. Deployment topology
 
@@ -18,7 +18,7 @@ After authentication and before enabling POS actions, call:
 ```ts
 const { data, error } = await supabase.rpc('get_pos_integration_contract', {});
 if (error) throw error;
-if (data.contract_id !== 'bcm.pos' || data.contract_version !== 1 || data.schema_revision < 24) {
+if (data.contract_id !== 'bcm.pos' || data.contract_version !== 1 || data.schema_revision < 25) {
   throw new Error('BCM POS backend/client contract mismatch');
 }
 if (data.business_rules.brand_share_percent !== 85 || data.business_rules.store_share_percent !== 15) {
@@ -26,7 +26,7 @@ if (data.business_rules.brand_share_percent !== 85 || data.business_rules.store_
 }
 ```
 
-The client must also require the advertised read models, columns, enums, RPCs and capabilities listed in the response. If the handshake fails, is missing, or returns an unsupported contract/schema revision, disable POS writes and show an actionable compatibility error. Do not silently fall back to direct table writes.
+The client must also require the `single_active_store_per_organization` capability, advertised read models, columns, enums, RPCs and capabilities listed in the response. If the handshake fails, is missing, or returns an unsupported contract/schema revision, disable POS writes and show an actionable compatibility error. Migration 026 enforces at most one active outlet per organization with a database unique partial index; POS additionally rejects zero or multiple active outlets. Do not silently fall back to direct table writes.
 
 ### Minimal client bootstrap
 
@@ -114,7 +114,7 @@ IndexedDB is scoped to a browser origin and device. It is not shared between two
 
 Before connecting a cloned cashier application to live operations, test against an isolated staging database:
 
-1. Handshake accepts schema revision 24 and rejects older revisions.
+1. Handshake accepts schema revision 25 and rejects older revisions.
 2. Same draft key + same payload returns the same `sale_id`.
 3. Same draft key + changed lines/discount is rejected.
 4. Same payment key + same payload returns the same `payment_id`.

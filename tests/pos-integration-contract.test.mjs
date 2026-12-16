@@ -6,16 +6,19 @@ const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 
 test('versioned POS adapter validates backend schema, required capabilities and immutable 85:15 rule', async () => {
   const adapter = await read('src/lib/posIntegration.ts');
-  const migration = await read('supabase/migrations/202612140024_phase8_pos_draft_payload_binding.sql');
+  const migration = await read('supabase/migrations/20261215162000_single_active_store_invariant.sql');
   assert.match(adapter, /BCM_POS_CONTRACT_VERSION = 1/);
-  assert.match(adapter, /BCM_POS_MIN_SCHEMA_REVISION = 24/);
+  assert.match(adapter, /BCM_POS_MIN_SCHEMA_REVISION = 25/);
   assert.match(adapter, /BCM_BUSINESS_RULE_MISMATCH/);
+  assert.match(adapter, /single_active_store_per_organization/);
   assert.match(adapter, /sale_draft_idempotency_payload_binding/);
   assert.match(adapter, /cross_table_provider_reference_guard/);
   assert.match(adapter, /provider_reference_update_guard/);
   assert.match(adapter, /BCM_READ_MODEL_MISMATCH/);
   assert.match(adapter, /BCM_ENUM_MISMATCH/);
-  assert.match(migration, /'schema_revision',24/);
+  assert.match(migration, /'schema_revision',25/);
+  assert.match(migration, /outlets_one_active_per_organization/);
+  assert.match(migration, /single_active_store_per_organization/);
   assert.match(migration, /'brand_share_percent',85/);
   assert.match(migration, /'store_share_percent',15/);
   assert.match(migration, /finalization_replay_after_session_close/);
@@ -70,4 +73,16 @@ test('integration guide requires shared backend, authenticated RPCs and exact re
   assert.match(guide, /Never generate a replacement key/);
   assert.match(guide, /Offline mode stores \*\*draft intent only\*\*/);
   assert.match(guide, /Brand receives 85% and Store receives 15%/);
+});
+
+test('single-store invariant is database-enforced and advertised before POS writes', async () => {
+  const migration = await read('supabase/migrations/20261215162000_single_active_store_invariant.sql');
+  const smoke = await read('supabase/tests/single_active_store_security_smoke.sql');
+  const adapter = await read('src/lib/posIntegration.ts');
+  assert.match(migration, /group by organization_id\s+having count\(\*\) > 1/);
+  assert.match(migration, /create unique index if not exists outlets_one_active_per_organization/);
+  assert.match(migration, /'single_active_store_per_organization'/);
+  assert.match(adapter, /BCM_POS_MIN_SCHEMA_REVISION = 25/);
+  assert.match(adapter, /'single_active_store_per_organization'/);
+  assert.match(smoke, /outlets_one_active_per_organization/);
 });

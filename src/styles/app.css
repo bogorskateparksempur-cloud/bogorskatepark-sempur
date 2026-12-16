@@ -91,3 +91,12 @@
 .connection-offline .connection-indicator,.connection-unavailable .connection-indicator{background:#bd4c43}
 .connection-offline,.connection-unavailable{background:rgba(189,76,67,.055)}
 @media(max-width:640px){.connection-health{align-items:flex-start;padding:9px 12px}.connection-health button{white-space:nowrap;font-size:11px}}
+
+
+/* Dashboard sales mix and consignment aging */
+.report-mini-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:16px 0}
+.report-mini-grid>.panel{min-width:0}
+.report-mini-grid>.panel:last-child{grid-column:1/-1}
+.report-mini-grid .table-wrap{max-width:100%;overflow-x:auto}
+.report-mini-grid .data-table{min-width:520px}
+@media(max-width:900px){.report-mini-grid{grid-template-columns:1fr}.report-mini-grid>.panel:last-child{grid-column:auto}}

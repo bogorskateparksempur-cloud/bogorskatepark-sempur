@@ -238,7 +238,7 @@ test('Phase 3 payment lifecycle is idempotent, reconciles unknown states and pos
 
 test('Phase 3 sales UI calls authoritative RPCs and keeps retry keys stable', async () => {
   const [app,ui,adapter] = await Promise.all([read('src/App.tsx'),read('src/features/sales/SalesWorkspace.tsx'),read('src/lib/posIntegration.ts')]);
-  assert.match(app,/active==='POS Kasir' \? <POSWorkspace\/>/);
+  assert.doesNotMatch(app,/POSWorkspace|active==='POS Kasir'/);
   assert.match(app,/active==='Penjualan' \? <SalesWorkspace role=\{role==='staff'\?'cashier':role\}\/>/);
   assert.match(ui,/createPosSaleDraft\(supabase/);
   assert.match(adapter,/callRpc\(client, 'create_sale_draft_pos'/);

@@ -22,8 +22,11 @@ declare module '@supabase/supabase-js' {
     maybeSingle(): PromiseLike<Result<Row | null>>;
   }
   export interface RpcBuilder extends PromiseLike<Result<any>> { single(): PromiseLike<Result<any>>; maybeSingle(): PromiseLike<Result<any>> }
+  export interface RealtimeChannel { on(type: 'postgres_changes', filter: { event: string; schema: string; table: string }, callback: (...args: any[]) => void): RealtimeChannel; subscribe(): RealtimeChannel }
   export interface SupabaseClient {
     from(table: string): Builder<any>;
+    channel(name: string): RealtimeChannel;
+    removeChannel(channel: RealtimeChannel): Promise<'ok'|'timed out'|'error'>;
     rpc(fn: string, args?: Record<string, unknown>, opts?: any): RpcBuilder;
     auth: {
       getSession(): Promise<{ data: { session: Session | null }; error: Error | null }>;

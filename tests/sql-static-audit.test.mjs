@@ -8,9 +8,8 @@ import { auditMigrations, splitStatements, expandForeachFormat } from '../script
 
 const MIGRATIONS = fileURLToPath(new URL('../supabase/migrations/', import.meta.url));
 
-// Trigger functions without an explicit REVOKE. They cannot be invoked through RPC
-// (PostgreSQL rejects direct calls to trigger functions), so this is hygiene only.
-// See docs/proposed-migrations/ for the drafted, not-yet-applied fix.
+// Trigger-only SECURITY DEFINER functions are explicitly revoked from PUBLIC/anon
+// by migration 025. Keep unexpected future warnings visible.
 const ACCEPTED_WARNINGS = new Set([
   'audit_row_change',
   'handle_new_auth_user',
@@ -28,14 +27,14 @@ test('shipped migrations: zero structural security/integrity errors (source-leve
 
 test('auditor actually parsed the schema (guards against a vacuous PASS)', async () => {
   const { summary } = await auditMigrations(MIGRATIONS);
-  assert.equal(summary.migrations, 25);
+  assert.equal(summary.migrations, 27);
   assert.ok(summary.tables >= 60, `tables parsed: ${summary.tables}`);
   assert.equal(summary.tablesWithRls, summary.tables, 'every public table must have RLS enabled');
   assert.ok(summary.securityDefiner >= 72, `security definer functions parsed: ${summary.securityDefiner}`);
-  assert.ok(summary.policies >= 77, `policies parsed: ${summary.policies}`);
+  assert.ok(summary.policies >= 79, `policies parsed: ${summary.policies}`);
   assert.ok(summary.views >= 10, `views parsed: ${summary.views}`);
   assert.ok(summary.dynamicStatementsExpanded >= 45, 'foreach/format DO blocks must be expanded (HR tables enable RLS this way)');
-  assert.ok(summary.unexpandedDoBlocks <= 9, 'a new un-expandable DO block needs manual security review before this number is raised');
+  assert.ok(summary.unexpandedDoBlocks <= 10, 'the new single-store preflight DO block is counted and must remain reviewed');
 });
 
 test('negative control: every rule fires on deliberately bad SQL', async () => {

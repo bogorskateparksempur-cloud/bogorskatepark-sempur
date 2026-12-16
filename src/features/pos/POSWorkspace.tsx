@@ -1,7 +1,7 @@
 import { Barcode, Monitor, ShieldCheck } from 'lucide-react';
 import { SalesWorkspace } from '../sales/SalesWorkspace';
 
-/** Dedicated cashier entry point. All authoritative transaction writes remain
+/** DEPRECATED LEGACY WORKSPACE: no longer routed from BCM Management. The active cashier UI is the separately deployed BCM POS application. Kept temporarily for source-history/transition audit. All authoritative transaction writes remain
  * inside the existing server-backed sales engine. Local offline intents are
  * explicitly uncommitted until the same server RPC accepts them.
  */

@@ -8,8 +8,15 @@ const migration=readFileSync(new URL('../supabase/migrations/202612140014_return
 const salesSql=readFileSync(new URL('../supabase/migrations/202612140008_sales_payment_engine.sql',import.meta.url),'utf8');
 const receiptSql=readFileSync(new URL('../supabase/migrations/202612140016_phase7_pos_receipt_audit.sql',import.meta.url),'utf8');
 const integration=readFileSync(new URL('../src/lib/posIntegration.ts',import.meta.url),'utf8');
-test('Phase 7 exposes a distinct cashier POS route and defaults cashier login to POS',()=>{
- assert.match(app,/label: 'POS Kasir'/);assert.match(app,/role==='cashier'\?'POS Kasir':'Ringkasan'/);assert.match(app,/active==='POS Kasir' \? <POSWorkspace\/>/);assert.match(app,/\['POS Kasir','Retur & Refund'\]/);
+test('Management no longer embeds a duplicate cashier terminal; cashiers retain only the returns workflow here',()=>{
+ assert.doesNotMatch(app,/label: 'POS Kasir'/);assert.doesNotMatch(app,/POSWorkspace|active==='POS Kasir'/);assert.match(app,/role==='cashier'\?'Retur & Refund':'Ringkasan'/);assert.match(app,/role==='cashier' \? navItems\.filter\(n=>n\.label==='Retur & Refund'\)/);
+});
+test('Management Penjualan does not expose cashier shift, offline queue, checkout, or payment-entry controls',()=>{
+ assert.match(sales,/role==='cashier'&&<>[\s\S]*CASH DRAWER CONTROL/);
+ assert.match(sales,/role==='cashier'&&<>[\s\S]*RESILIENT POS/);
+ assert.match(sales,/role==='cashier'&&<>[\s\S]*NEW TRANSACTION/);
+ assert.match(sales,/s\.status==='pending_payment'&&role==='cashier'/);
+ assert.match(sales,/role==='cashier'&&selectedSale/);
 });
 test('POS reuses the canonical sales engine instead of duplicating pricing and accounting logic',()=>{
  assert.match(pos,/<SalesWorkspace role="cashier" \/>/);assert.match(pos,/tidak mengurangi stok, menerima pembayaran, atau membuat jurnal/);assert.match(sales,/createPosSaleDraft\(supabase/);assert.match(sales,/recordPosPayment\(supabase/);assert.match(sales,/finalizePosSale\(supabase/);assert.match(integration,/callRpc\(client, 'create_sale_draft_pos'/);assert.match(integration,/callRpc\(client, 'record_sale_payment'/);assert.match(integration,/callRpc\(client, 'finalize_paid_sale'/);assert.doesNotMatch(sales,/post_paid_sale_journal/);
@@ -38,7 +45,7 @@ test('existing cashier session, server allocation and 85\/15 controls remain in 
  assert.match(sales,/rpc\('open_cashier_session'/);assert.match(sales,/rpc\('close_cashier_session'/);assert.match(sales,/Buka sesi kasir terlebih dahulu/);assert.match(salesSql,/v_brand_entitlement := \(v_price\*0\.85\*v_qty\)-v_discount_amount/);assert.match(salesSql,/internal_allocation/);assert.match(salesSql,/store_share_percent',15/);
 });
 test('POS source checkpoint includes only ordered additive migrations',()=>{
- const files=readdirSync(new URL('../supabase/migrations/',import.meta.url)).filter(x=>x.endsWith('.sql')).sort();assert.equal(files.length,25);assert.equal(files[23],'202612140024_phase8_pos_draft_payload_binding.sql');assert.equal(files.at(-1),'20261215161930_bcm_security_revoke_public_execute_on_trigger_functions.sql');
+ const files=readdirSync(new URL('../supabase/migrations/',import.meta.url)).filter(x=>x.endsWith('.sql')).sort();assert.equal(files.length,27);assert.equal(files.at(-1),'20261216100000_pos_cashier_payment_evidence_access.sql');
 });
 
 test('stale close reservation is recovered only after server confirms open',()=>{

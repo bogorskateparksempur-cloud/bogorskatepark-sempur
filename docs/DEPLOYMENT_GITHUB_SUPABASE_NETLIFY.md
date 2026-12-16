@@ -1,4 +1,4 @@
-# BCM v0.7.18 — GitHub, Supabase and Netlify Deployment Guide
+# BCM v0.7.22 — GitHub, Supabase and Netlify Deployment Guide
 
 ## Release classification
 
@@ -18,8 +18,8 @@ This checkpoint is **deployment-preview/staging only**, not production-approved.
 1. Create a separate Supabase project for staging. Do not use the production project for first migration replay.
 2. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` from the staging project in the local `.env` and in Netlify's staging environment.
 3. Use only the publishable/anon key in browser builds. Never expose `service_role`, database passwords, or `DATABASE_URL` as `VITE_*` variables.
-4. Review the 24 files in `supabase/migrations/` in timestamp order and apply them to the disposable staging database.
-5. Follow the staging acceptance runbook and run all 23 SQL smoke tests, the four-role RLS matrix, payment/provider-reference concurrency tests, financial reconciliation, and backup/restore drill.
+4. Review the 27 files in `supabase/migrations/` in timestamp order and apply them to the disposable staging database.
+5. Follow the staging acceptance runbook and run all 25 SQL smoke tests, the four-role RLS matrix, payment/provider-reference concurrency tests, financial reconciliation, and backup/restore drill.
 6. Migration 012 has an explicit legacy-compensation prerequisite. Resolve that condition on the disposable database before proceeding; do not bypass its guard.
 7. Configure Supabase Auth Site URL and redirect URLs to the actual staging Netlify URL. The values in `supabase/config.toml` are local-development URLs and are not production URLs.
 8. Verify owner bootstrap and role assignment using the documented trusted procedure. Never place owner bootstrap SQL or privileged credentials in frontend code.
@@ -42,7 +42,7 @@ This checkpoint is **deployment-preview/staging only**, not production-approved.
 Do not switch live store operations to BCM until all of the following are evidenced:
 
 - Real dependency install and committed lockfile; `npm test`, `npm run typecheck`, and `npm run build` pass.
-- All 24 migrations replay cleanly on a fresh staging project and all 23 SQL smoke tests pass.
+- All 27 migrations replay cleanly on a fresh staging project and all 25 SQL smoke tests pass.
 - RLS role matrix passes for owner, admin, supervisor, and cashier, including anonymous denial and cross-organization isolation.
 - Payment idempotency and provider-reference concurrency tests pass against PostgreSQL.
 - Financial reconciliation passes for payments, journals, 85/15 allocation, stock, returns, refunds, and settlements.
@@ -58,3 +58,7 @@ Do not switch live store operations to BCM until all of the following are eviden
 - PostgreSQL/Supabase execution, RLS integration, concurrency, backup/restore, and browser acceptance have not been demonstrated by this package audit.
 - Four static SQL hygiene warnings are documented by `npm run audit:sql`; they are not currently classified as structural errors. Review them before production sign-off.
 - The documented owner/accounting decisions remain release gates.
+
+## 6. Separate BCM POS deployment
+
+BCM POS is a different frontend release and must be published from its own repository and Netlify site. Do not combine its source, build command, or `dist` output with BCM Core. Both frontends use the same Supabase project and Core RPC/schema contract. Follow the POS-specific `docs/DEPLOYMENT_GITHUB_SUPABASE_NETLIFY.md` in the POS source package for its independent pipeline.

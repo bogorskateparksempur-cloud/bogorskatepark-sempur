@@ -9,7 +9,7 @@ const run = (script, env = {}) => spawnSync(process.execPath, [script], {
 test('migration bundle has a complete ordered inventory and required SQL smoke coverage', () => {
   const result = run('scripts/verify-migration-bundle.mjs');
   assert.equal(result.status, 0, result.stderr || result.stdout);
-  assert.match(result.stdout, /25 ordered migrations/);
+  assert.match(result.stdout, /27 ordered migrations/);
 });
 
 test('staging runner refuses to run without an explicit staging database URL', () => {

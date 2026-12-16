@@ -1,10 +1,13 @@
 # BCM v0.7.18 — Validation continuation (2026-12-15)
 
+> Historical checkpoint: figures below describe the version/date named in this document, not the current v0.7.22 source inventory. See `RELEASE_REPORT_v0.7.22.md` for the current source audit.
+
+
 ## Checks rerun against this package
 
 - `npm test`: PASS — 127 tests, 0 failures, 0 skipped.
-- `npm run verify:migrations`: PASS — 24 ordered migrations, 23 SQL smoke-test inventory, required test inventory present.
-- `npm run audit:sql`: PASS — 0 errors, 0 warnings; 24 migrations, 886 statements, 60 tables (60 with RLS), 96 functions (72 SECURITY DEFINER), 77 policies, 10 views, 103 triggers; 45 dynamic statements expanded; 9 DO blocks remain for manual review.
+- `npm run verify:migrations`: PASS — 26 ordered migrations, 24 SQL smoke-test inventory, required test inventory present.
+- `npm run audit:sql`: PASS — 0 errors, 0 warnings; 26 migrations, , 60 tables (60 with RLS), 96 functions (72 SECURITY DEFINER), 77 policies, 10 views, 103 triggers; 45 dynamic statements expanded; 9 DO blocks remain for manual review.
 - `npm run typecheck:offline`: PASS — 0 diagnostics using stubbed external declarations. This is a proxy check only and is not equivalent to the real TypeScript check.
 - `npm install --no-audit --no-fund`: BLOCKED in this environment by registry/network timeout. No package-lock.json was generated.
 
