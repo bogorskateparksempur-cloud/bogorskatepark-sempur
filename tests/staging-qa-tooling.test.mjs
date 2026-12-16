@@ -75,8 +75,33 @@ test('migration replay config still includes exactly 27 ordered migrations', asy
 
 test('staging migration ledger preserves full timestamps for follow-on migrations', async () => {
   const runner = await read('scripts/run-staging-acceptance.mjs');
-  assert.match(runner, /name\.match\(/);
-  assert.match(runner, /\\d\{14\}\|\\d\{12\}/);
+  const helper = await read('scripts/lib/migration-ledger.mjs');
+  assert.match(runner, /parseMigrationFile\(name\)/);
+  assert.match(runner, /missingLedgerQuery\(entries\)/);
+  assert.match(helper, /\\d\{14\}\|\\d\{12\}/);
+});
+
+test('staging ledger check accepts CLI-style and dashboard/MCP-style ledger rows', async () => {
+  const { parseMigrationFile, missingLedgerQuery } = await import('../scripts/lib/migration-ledger.mjs');
+  const files = (await readdir(new URL('../supabase/migrations/', import.meta.url))).filter((name) => name.endsWith('.sql')).sort();
+  const entries = files.map((name) => {
+    const entry = parseMigrationFile(name);
+    assert.ok(entry, `migration file name must parse: ${name}`);
+    return entry;
+  });
+  // 12-digit sequenced files and 14-digit timestamp files keep their full version.
+  assert.equal(entries[0].version, '202612140001');
+  assert.equal(entries[0].stem, '202612140001_foundation');
+  assert.equal(entries[0].shortName, 'foundation');
+  assert.equal(entries.at(-3).version, '20261215161930');
+  assert.equal(new Set(entries.map((entry) => entry.version)).size, files.length);
+
+  const query = missingLedgerQuery(entries);
+  // A row matches by version (supabase db push) OR by name (dashboard/MCP stamped a new version).
+  assert.match(query, /m\.version = v\.version or m\.name in \(v\.stem, v\.short_name\)/);
+  assert.equal((query.match(/\('\d{12,14}','/g) || []).length, files.length);
+  assert.equal(parseMigrationFile('bad name; drop table x.sql'), null);
+  assert.throws(() => missingLedgerQuery([{ version: '1', stem: "x'", shortName: 'x' }]), /Refusing to build/);
 });
 
 test('PostgreSQL URL wrapper keeps credentials out of client command arguments', async () => {
