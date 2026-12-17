@@ -11,7 +11,7 @@ test('release version and migration count remain consistent with audited source'
  const p=JSON.parse(fs.readFileSync(path.join(root,'package.json'),'utf8'));
  assert.match(p.version,/^\d+\.\d+\.\d+$/);
  const migrations=fs.readdirSync(path.join(root,'supabase/migrations')).filter(x=>x.endsWith('.sql')).sort();
- assert.equal(migrations.length,27);
+ assert.equal(migrations.length,28);
  assert.equal(migrations[0],'202612140001_foundation.sql');
- assert.equal(migrations.at(-1),'20261216100000_pos_cashier_payment_evidence_access.sql');
+ assert.equal(migrations.at(-1),'20261217090000_pos_operational_sales_summary.sql');
 });

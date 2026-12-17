@@ -19,10 +19,11 @@ begin
 
   select pg_get_functiondef('public.get_pos_integration_contract()'::regprocedure)
     into v_contract;
+  -- The invariant was published at revision 25; later additive revisions must keep advertising it.
   if v_contract not like '%single_active_store_per_organization%'
-     or v_contract not like '%schema_revision%25%'
-     or v_contract not like '%minimum_schema_revision%25%' then
-    raise exception 'POS contract does not require the database single-store invariant at revision 25';
+     or v_contract !~ '''schema_revision'',(2[5-9]|[3-9][0-9])'
+     or v_contract !~ '''minimum_schema_revision'',(2[5-9]|[3-9][0-9])' then
+    raise exception 'POS contract does not require the database single-store invariant (revision 25 or later)';
   end if;
 end;
 $$;

@@ -64,13 +64,14 @@ test('browser smoke is explicit about login and responsive checks', async () => 
   assert.match(script, /scrollWidth/);
 });
 
-test('migration replay config still includes exactly 27 ordered migrations', async () => {
+test('migration replay config still includes exactly 28 ordered migrations', async () => {
   const files = (await readdir(new URL('supabase/migrations/', root))).filter((x) => x.endsWith('.sql')).sort();
-  assert.equal(files.length, 27);
+  assert.equal(files.length, 28);
   assert.match(files[0], /^202612140001/);
-  assert.match(files.at(-3), /^20261215161930/);
-  assert.match(files.at(-2), /^20261215162000/);
-  assert.match(files.at(-1), /^20261216100000/);
+  assert.match(files.at(-4), /^20261215161930/);
+  assert.match(files.at(-3), /^20261215162000/);
+  assert.match(files.at(-2), /^20261216100000/);
+  assert.match(files.at(-1), /^20261217090000/);
 });
 
 test('staging migration ledger preserves full timestamps for follow-on migrations', async () => {
@@ -93,7 +94,7 @@ test('staging ledger check accepts CLI-style and dashboard/MCP-style ledger rows
   assert.equal(entries[0].version, '202612140001');
   assert.equal(entries[0].stem, '202612140001_foundation');
   assert.equal(entries[0].shortName, 'foundation');
-  assert.equal(entries.at(-3).version, '20261215161930');
+  assert.equal(entries.at(-4).version, '20261215161930');
   assert.equal(new Set(entries.map((entry) => entry.version)).size, files.length);
 
   const query = missingLedgerQuery(entries);

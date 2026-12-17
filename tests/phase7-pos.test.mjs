@@ -45,7 +45,7 @@ test('existing cashier session, server allocation and 85\/15 controls remain in 
  assert.match(sales,/rpc\('open_cashier_session'/);assert.match(sales,/rpc\('close_cashier_session'/);assert.match(sales,/Buka sesi kasir terlebih dahulu/);assert.match(salesSql,/v_brand_entitlement := \(v_price\*0\.85\*v_qty\)-v_discount_amount/);assert.match(salesSql,/internal_allocation/);assert.match(salesSql,/store_share_percent',15/);
 });
 test('POS source checkpoint includes only ordered additive migrations',()=>{
- const files=readdirSync(new URL('../supabase/migrations/',import.meta.url)).filter(x=>x.endsWith('.sql')).sort();assert.equal(files.length,27);assert.equal(files.at(-1),'20261216100000_pos_cashier_payment_evidence_access.sql');
+ const files=readdirSync(new URL('../supabase/migrations/',import.meta.url)).filter(x=>x.endsWith('.sql')).sort();assert.equal(files.length,28);assert.equal(files.at(-1),'20261217090000_pos_operational_sales_summary.sql');
 });
 
 test('stale close reservation is recovered only after server confirms open',()=>{

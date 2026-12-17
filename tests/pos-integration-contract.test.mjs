@@ -86,3 +86,24 @@ test('single-store invariant is database-enforced and advertised before POS writ
   assert.match(adapter, /'single_active_store_per_organization'/);
   assert.match(smoke, /outlets_one_active_per_organization/);
 });
+
+test('revision 26 adds a server-computed operational summary built on the canonical verified-tender rule', async () => {
+  const migration = await read('supabase/migrations/20261217090000_pos_operational_sales_summary.sql');
+  const smoke = await read('supabase/tests/pos_operational_sales_summary_smoke.sql');
+  const guide = await read('docs/BCM_POS_INTEGRATION_CONTRACT_v1.md');
+  assert.match(migration, /create or replace function public\.get_pos_operational_sales_summary\(/);
+  assert.match(migration, /security definer/);
+  assert.match(migration, /public\.sale_verified_tender_totals\(v\.id\)/);
+  assert.match(migration, /'Asia\/Jakarta'/);
+  assert.match(migration, /'schema_revision',26/);
+  assert.match(migration, /'minimum_schema_revision',26/);
+  assert.match(migration, /'operational_sales_summary_rpc'/);
+  assert.match(migration, /'get_pos_operational_sales_summary'/);
+  assert.match(migration, /revoke all on function public\.get_pos_operational_sales_summary\(uuid, date\) from public, anon;/);
+  assert.match(migration, /grant execute on function public\.get_pos_operational_sales_summary\(uuid, date\) to authenticated;/);
+  assert.doesNotMatch(migration, /\b(insert|update|delete)\s+(into|from)?\s*public\./i, 'the summary RPC must stay read-only');
+  assert.match(smoke, /sale_verified_tender_totals/);
+  assert.match(guide, /Required database schema revision: `26`/);
+  assert.match(guide, /get_pos_operational_sales_summary/);
+  assert.match(guide, /amount to collect is the server's `amount_due`/);
+});

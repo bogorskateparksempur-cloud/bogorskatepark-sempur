@@ -1,9 +1,9 @@
 # BCM POS Integration Contract v1
 
-Release target: BCM Management System 0.7.18  
+Release target: BCM Management System 0.7.23  
 Contract ID: `bcm.pos`  
 Contract version: `1`  
-Required database schema revision: `25`
+Required database schema revision: `26` (revision 26 is additive: it adds the operational sales summary RPC; revision-25 clients keep working)
 
 ## 1. Deployment topology
 
@@ -18,7 +18,7 @@ After authentication and before enabling POS actions, call:
 ```ts
 const { data, error } = await supabase.rpc('get_pos_integration_contract', {});
 if (error) throw error;
-if (data.contract_id !== 'bcm.pos' || data.contract_version !== 1 || data.schema_revision < 25) {
+if (data.contract_id !== 'bcm.pos' || data.contract_version !== 1 || data.schema_revision < 26) {
   throw new Error('BCM POS backend/client contract mismatch');
 }
 if (data.business_rules.brand_share_percent !== 85 || data.business_rules.store_share_percent !== 15) {
@@ -58,6 +58,7 @@ All writes are performed through authenticated PostgreSQL RPCs. Do not insert/up
 | Finalize paid sale | `finalize_paid_sale` | `p_sale_id` |
 | Resolve unknown payment | `reconcile_unknown_sale_payment` | payment ID, resolution, trusted evidence, stable idempotency key |
 | Record receipt print | `record_sale_receipt_print` | `p_sale_id`, optional reprint reason |
+| Read the day's operational summary | `get_pos_operational_sales_summary` | `p_outlet_id`, optional `p_business_date` (Asia/Jakarta calendar day; default today) |
 
 The exact function argument names and response fields are defined by the installed PostgreSQL function signatures. The handshake publishes the read-model column contract and supported tender/status enums so a cloned app can reject schema drift instead of rendering blank/zero values. The shared TypeScript adapter is `src/lib/posIntegration.ts`.
 
@@ -76,6 +77,8 @@ Each line must contain:
 
 A request contains 1–50 lines and must not repeat a `variant_id`; combine quantities for the same SKU. Prices, stock availability, brand entitlements and store share are always calculated by the BCM database. Client-calculated totals are display-only and must never be submitted as authoritative financial values.
 
+**The amount to collect is the server's `amount_due`, never the terminal's own total.** A terminal's catalogue can be minutes old when the owner changes a price in BCM Management. `create_sale_draft_pos` returns `amount_due` for a new draft; a *replayed* draft returns only `status`, `sale_id`, `replayed`, `payment_state` and `transaction_number`, so read `sales.amount_due` (and `sale_lines`) for that sale. Before recording any payment compare it with the amount shown to the customer; if they differ, show the server amount and the server lines and let the cashier confirm. Recording the terminal's stale total is not safe: if the price rose, a smaller payment is recorded and `finalize_paid_sale` refuses it ("Verified tender total must equal sale amount exactly"), leaving a sale that cannot be cancelled while a payment is recorded and that blocks closing the shift; if the price fell, the payment is refused ("Tender total would exceed amount due"). The only way out of an underpaid sale is a new payment (new idempotency key) for exactly the remaining amount.
+
 ## 5. Idempotency and retry rules
 
 - Generate one cryptographically random idempotency key per user-intended operation and persist it before sending.
@@ -93,6 +96,31 @@ A client success screen is not payment evidence. Cashier clients may record cash
 `finalize_paid_sale` is the atomic finalization boundary: it verifies the complete paid amount, posts stock deductions and creates the balanced journal in the same database transaction. Do not call `post_paid_sale_journal` again from the client after finalization; the finalization RPC already posts it. A repeated finalize call is safe and returns a replay response.
 
 Brand receives 85% and Store receives 15%. The client must display the allocation returned by the server or read from server-backed sale data; it must not recalculate or override this agreement.
+
+### Operational sales summary (revision 26)
+
+`get_pos_operational_sales_summary(p_outlet_id uuid, p_business_date date default null)` returns the figures for one business day (the Asia/Jakarta calendar day, UTC+7, no DST) computed on the server:
+
+```json
+{
+  "business_date": "2026-12-10",
+  "range_start": "2026-12-09T17:00:00+00:00",
+  "range_end": "2026-12-10T17:00:00+00:00",
+  "outlet_id": "…",
+  "transaction_count": 4,
+  "gross_sales": 625000.00,
+  "units_sold": 5,
+  "verified_tender_total": 625000.00,
+  "payment_totals_reconciled": true,
+  "payment_breakdown": [{ "tender": "cash", "amount": 540000.00 }, { "tender": "qris", "amount": 85000.00 }],
+  "generated_at": "…"
+}
+```
+
+- Only finalized sales (`status = paid` and `payment_state = paid`) paid inside the business day are counted.
+- Verified tender uses the same rule as journal posting (`sale_verified_tender_totals`): verified cash/electronic payments **plus** payments that were recorded as `unknown` and then resolved as `paid` by an owner reconciliation. A cashier cannot read reconciliations, so a terminal must not try to rebuild this figure from `sale_payments` rows: a reconciled QRIS payment keeps the status `unknown` there and would look unpaid.
+- Visibility equals the `sales` table policy: owner, admin and supervisor see every sale of the outlet; a cashier sees only their own sales.
+- A `payment_totals_reconciled = false` result means verified tender and gross sales really differ in the books; stop and ask BCM Management to investigate.
 
 ## 7. Offline contract
 
@@ -114,12 +142,12 @@ IndexedDB is scoped to a browser origin and device. It is not shared between two
 
 Before connecting a cloned cashier application to live operations, test against an isolated staging database:
 
-1. Handshake accepts schema revision 25 and rejects older revisions.
+1. Handshake accepts schema revision 26 and rejects older revisions.
 2. Same draft key + same payload returns the same `sale_id`.
 3. Same draft key + changed lines/discount is rejected.
 4. Same payment key + same payload returns the same `payment_id`.
 5. Same payment key + changed amount/tender/reference is rejected.
-6. Two clients racing for the last unit cannot oversell.
+6. Two clients racing for the last unit cannot oversell: stock never goes negative and only one finalization succeeds. Known limitation: drafts do not reserve stock, so the losing sale keeps its recorded payment, cannot be cancelled and blocks closing that cashier's shift until the owner makes stock available again (see `docs/RESIDUAL_RISKS_v0.7.23.md`).
 7. Two clients claiming the same provider reference cannot both succeed, including UPDATE attempts.
 8. A lost response followed by exact retry produces one sale/payment/journal effect.
 9. Offline drafts survive app restart and sync once connectivity returns.
@@ -127,4 +155,4 @@ Before connecting a cloned cashier application to live operations, test against 
 11. A sale cannot be finalized unless verified tenders exactly equal amount due.
 12. The final journal balances and retains the 85:15 allocation.
 
-Source-level tests and SQL smoke checks do not replace these real staging acceptance tests.
+The repository's integration suite (`npm run test:integration`, see `tests/integration/README.md`) automates items 2–8 and 10–12 against a real PostgreSQL database that replays every migration and runs each request as the non-privileged `authenticated` role with a JWT identity, so RLS and grants are exercised the way the Supabase API applies them. It does **not** replace acceptance on your own Supabase project (PostgREST `max_rows`, Realtime, Auth settings, network behaviour) or on the physical cashier devices.
