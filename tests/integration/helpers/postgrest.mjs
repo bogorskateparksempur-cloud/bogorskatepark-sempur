@@ -9,6 +9,9 @@
 //     the client asked for more or sent no limit. This is what makes unpaginated reads dangerous.
 //   * rpc() resolves the function by argument NAMES and converts the JSON body with json_to_record, as PostgREST does.
 //   * single()/maybeSingle() raise PGRST116 when the result does not hold exactly one (or at most one) row.
+//   * select(columns, { count: 'exact' }) returns the TOTAL number of rows matching the filters (ignoring range/limit and
+//     max-rows), exactly like the Content-Range header supabase-js turns into `count`. A range whose first row lies beyond
+//     that total is refused with PGRST103 (416), as PostgREST does. count is null when it was not requested.
 //   * errors have the supabase-js shape { message, details, hint, code } with the SQLSTATE as code.
 //
 // What it is NOT: it does not parse resource embedding (a(b)), full-text operators, or JWT verification. Anything
@@ -63,10 +66,16 @@ class QueryBuilder {
     this.limitRows = null;
     this.offsetRows = 0;
     this.mode = 'many';
+    this.countMode = null;
   }
 
-  select(columns = '*') {
+  select(columns = '*', { count, head = false } = {}) {
+    if (count !== undefined && count !== 'exact') {
+      throw new Error(`BCM PostgREST test double: count mode "${String(count)}" is not supported (only "exact")`);
+    }
+    if (head) throw new Error('BCM PostgREST test double: head: true is not supported');
     this.columns = columns;
+    this.countMode = count ?? null;
     return this;
   }
 
@@ -140,15 +149,32 @@ class QueryBuilder {
         (order.length ? ` order by ${order.join(', ')}` : '') +
         ` limit ${effectiveLimit}` +
         (this.offsetRows ? ` offset ${this.offsetRows}` : '');
-      const rows = await this.session.request(
-        async (client) => (await client.query(`select coalesce(json_agg(row_to_json(q)), '[]'::json) as body from (${inner}) q`, params)).rows[0].body,
+      const countSql =
+        `select count(*)::bigint as n from ${ident(this.schema, 'schema')}.${ident(this.table, 'table')}` +
+        (where.length ? ` where ${where.join(' and ')}` : '');
+      // Rows and count are read in ONE read-only transaction, like PostgREST's single statement.
+      const { rows, count } = await this.session.request(
+        async (client) => {
+          const body = (await client.query(`select coalesce(json_agg(row_to_json(q)), '[]'::json) as body from (${inner}) q`, params)).rows[0].body;
+          const total = this.countMode === 'exact' ? Number((await client.query(countSql, params)).rows[0].n) : null;
+          return { rows: body, count: total };
+        },
         { readOnly: true }
       );
-      if (this.mode === 'many') return { data: rows, error: null, status: 200 };
-      if (this.mode === 'maybe' && rows.length === 0) return { data: null, error: null, status: 200 };
+      if (count !== null && this.offsetRows > count) {
+        return {
+          data: null,
+          count: null,
+          error: new PostgrestError({ code: 'PGRST103', message: 'Requested range not satisfiable', details: `An offset of ${this.offsetRows} was requested, but there are only ${count} rows` }),
+          status: 416
+        };
+      }
+      if (this.mode === 'many') return { data: rows, error: null, count, status: 200 };
+      if (this.mode === 'maybe' && rows.length === 0) return { data: null, error: null, count, status: 200 };
       if (rows.length !== 1) {
         return {
           data: null,
+          count: null,
           error: new PostgrestError({
             code: 'PGRST116',
             message: 'JSON object requested, multiple (or no) rows returned',
@@ -157,10 +183,10 @@ class QueryBuilder {
           status: 406
         };
       }
-      return { data: rows[0], error: null, status: 200 };
+      return { data: rows[0], error: null, count, status: 200 };
     } catch (error) {
       const converted = toPostgrestError(error);
-      if (converted) return { data: null, error: converted, status: 400 };
+      if (converted) return { data: null, count: null, error: converted, status: 400 };
       throw error;
     }
   }

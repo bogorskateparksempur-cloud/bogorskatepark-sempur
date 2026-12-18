@@ -99,6 +99,10 @@ test('revision 26 adds a server-computed operational summary built on the canoni
   assert.match(migration, /'minimum_schema_revision',26/);
   assert.match(migration, /'operational_sales_summary_rpc'/);
   assert.match(migration, /'get_pos_operational_sales_summary'/);
+  // Everything a cashier terminal reads must be a published, versioned read model (no undeclared dependencies).
+  assert.match(migration, /'variant_active_prices',jsonb_build_array\('variant_id','selling_price','effective_from'\)/);
+  assert.match(migration, /'brands',jsonb_build_array\('id','name','brand_code','is_active'\)/);
+  assert.match(migration, /'brand_contracts',jsonb_build_array\('id','brand_id','status','starts_on','ends_on'\)/);
   assert.match(migration, /revoke all on function public\.get_pos_operational_sales_summary\(uuid, date\) from public, anon;/);
   assert.match(migration, /grant execute on function public\.get_pos_operational_sales_summary\(uuid, date\) to authenticated;/);
   assert.doesNotMatch(migration, /\b(insert|update|delete)\s+(into|from)?\s*public\./i, 'the summary RPC must stay read-only');

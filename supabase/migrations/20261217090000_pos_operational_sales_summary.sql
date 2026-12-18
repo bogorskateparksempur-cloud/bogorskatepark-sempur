@@ -155,9 +155,12 @@ begin
     ),
     'read_models',jsonb_build_object(
       'outlets',jsonb_build_array('id','is_active'),
+      'brands',jsonb_build_array('id','name','brand_code','is_active'),
+      'brand_contracts',jsonb_build_array('id','brand_id','status','starts_on','ends_on'),
       'products',jsonb_build_array('id','product_name','is_active'),
       'product_variants',jsonb_build_array('id','sku','barcode','variant_name','is_active','product_id','brand_id'),
       'product_prices',jsonb_build_array('variant_id','selling_price','effective_from','effective_until'),
+      'variant_active_prices',jsonb_build_array('variant_id','selling_price','effective_from'),
       'sellable_inventory_balances',jsonb_build_array('variant_id','outlet_id','available_qty'),
       'cashier_sessions',jsonb_build_array('id','outlet_id','cashier_user_id','opening_cash','opened_at','status'),
       'sales',jsonb_build_array('id','outlet_id','cashier_user_id','cashier_session_id','transaction_number','status','payment_state','amount_due','created_at','store_share','brand_payable'),

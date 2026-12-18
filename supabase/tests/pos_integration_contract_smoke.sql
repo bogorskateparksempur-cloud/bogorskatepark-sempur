@@ -22,4 +22,9 @@ begin
   if v_def not like '%read_models%' or v_def not like '%product_variants%' or v_def not like '%payment_tenders%' then
     raise exception 'POS contract does not publish required read-model columns and enums';
   end if;
+  if v_def not like '%''variant_active_prices'',jsonb_build_array(%'
+     or v_def not like '%''brands'',jsonb_build_array(%'
+     or v_def not like '%''brand_contracts'',jsonb_build_array(%' then
+    raise exception 'POS contract does not publish the active-price view and the brand read models (revision 26)';
+  end if;
 end $$;

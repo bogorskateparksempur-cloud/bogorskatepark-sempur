@@ -101,6 +101,31 @@ describe('integration harness fidelity', () => {
     assert.equal((await small.from('product_prices').select('id').limit(500)).data.length, 50, 'an explicit limit above max-rows is still capped');
   });
 
+  test('select(..., { count: "exact" }) reports the full total beyond max-rows; a range past the end is refused with 416', async () => {
+    const variant = store.variants[1];
+    await db.sql(
+      `insert into public.product_prices(organization_id, variant_id, selling_price, effective_from, created_by)
+       select $1, $2, 2000 + g, now() - make_interval(hours => g) - interval '2 years', $3 from generate_series(1, 1100) g`,
+      [store.org, variant.id, store.users.owner.id]
+    );
+    const total = Number(await db.scalar('select count(*) from public.product_prices where variant_id = $1', [variant.id]));
+    assert.ok(total > 1000, 'the variant must hold more rows than max-rows');
+
+    const client = db.client(store.users.cashier);
+    const first = await client.from('product_prices').select('id', { count: 'exact' }).eq('variant_id', variant.id).order('id').range(0, 1499);
+    assert.equal(first.error, null);
+    assert.equal(first.data.length, 1000, 'max-rows still truncates the page...');
+    assert.equal(first.count, total, '...but the exact count is the full total, which is how a client detects truncation');
+
+    assert.equal((await client.from('product_prices').select('id').eq('variant_id', variant.id).limit(1)).count, null, 'no count unless asked for');
+    const atEnd = await client.from('product_prices').select('id', { count: 'exact' }).eq('variant_id', variant.id).order('id').range(total, total + 4);
+    assert.deepEqual([atEnd.error, atEnd.data, atEnd.count], [null, [], total], 'a range that starts exactly at the end is an empty page');
+    const beyond = await client.from('product_prices').select('id', { count: 'exact' }).eq('variant_id', variant.id).order('id').range(total + 5, total + 9);
+    assert.equal(beyond.error.code, 'PGRST103');
+    assert.equal(beyond.status, 416);
+    assert.throws(() => client.from('product_prices').select('id', { count: 'planned' }), /only "exact"/);
+  });
+
   test('rpc() resolves by argument names and returns PostgREST-shaped errors', async () => {
     const client = db.client(store.users.cashier);
     const contract = await client.rpc('get_pos_integration_contract');

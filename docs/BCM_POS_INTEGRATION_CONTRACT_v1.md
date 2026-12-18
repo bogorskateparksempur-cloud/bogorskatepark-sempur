@@ -60,7 +60,7 @@ All writes are performed through authenticated PostgreSQL RPCs. Do not insert/up
 | Record receipt print | `record_sale_receipt_print` | `p_sale_id`, optional reprint reason |
 | Read the day's operational summary | `get_pos_operational_sales_summary` | `p_outlet_id`, optional `p_business_date` (Asia/Jakarta calendar day; default today) |
 
-The exact function argument names and response fields are defined by the installed PostgreSQL function signatures. The handshake publishes the read-model column contract and supported tender/status enums so a cloned app can reject schema drift instead of rendering blank/zero values. The shared TypeScript adapter is `src/lib/posIntegration.ts`.
+The exact function argument names and response fields are defined by the installed PostgreSQL function signatures. The handshake publishes the read-model column contract and supported tender/status enums so a cloned app can reject schema drift instead of rendering blank/zero values. Revision 26 also publishes `variant_active_prices` (one row per sellable variant: the price in force right now, already restricted to active variants/products/brands with a valid brand contract — read this instead of paging through the append-only `product_prices` history), `brands` and `brand_contracts`, so every table a cashier terminal reads is a declared, versioned read model. The shared TypeScript adapter is `src/lib/posIntegration.ts`.
 
 ## 4. Sale draft payload
 
