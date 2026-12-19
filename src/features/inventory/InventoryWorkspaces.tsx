@@ -3,6 +3,7 @@ import type { FormEvent } from 'react';
 import { AlertCircle, CheckCircle2, ClipboardCheck, RefreshCw, Save, ShieldCheck, Upload, Warehouse } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { formatDate, localDateString } from '../../lib/format';
+import { fetchAllPagesResult } from '../../lib/pagination';
 
 type Outlet = { id: string; name: string; code: string };
 type Brand = { id: string; name: string };
@@ -25,10 +26,10 @@ function useInventoryReferenceData() {
     if (!supabase) return;
     setError('');
     const [o, b, p, v] = await Promise.all([
-      supabase.from('outlets').select('id,name,code').eq('is_active', true).order('name'),
-      supabase.from('brands').select('id,name').eq('is_active', true).order('name'),
-      supabase.from('products').select('id,product_name').eq('is_active', true).order('product_name'),
-      supabase.from('product_variants').select('id,sku,variant_name,brand_id,product_id').eq('is_active', true).order('sku'),
+      fetchAllPagesResult<any>(supabase.from('outlets').select('id,name,code').eq('is_active', true).order('name').order('id')),
+      fetchAllPagesResult<any>(supabase.from('brands').select('id,name').eq('is_active', true).order('name').order('id')),
+      fetchAllPagesResult<any>(supabase.from('products').select('id,product_name').eq('is_active', true).order('product_name').order('id')),
+      fetchAllPagesResult<any>(supabase.from('product_variants').select('id,sku,variant_name,brand_id,product_id').eq('is_active', true).order('sku').order('id')),
     ]);
     const failed = [o.error, b.error, p.error, v.error].find(Boolean);
     if (failed) { setError(failed.message); return; }
@@ -174,7 +175,7 @@ export function InventoryWorkspace() {
   const [loading,setLoading]=useState(true); const [error,setError]=useState('');
   const outletMap=useMemo(()=>new Map(outlets.map(o=>[o.id,o.name])),[outlets]);
   const variantMap=useMemo(()=>new Map(variants.map(v=>[v.id,v])),[variants]);
-  const load=useCallback(async()=>{if(!supabase){setLoading(false);return;}setLoading(true);const [b,a]=await Promise.all([supabase.from('inventory_balances').select('organization_id,outlet_id,variant_id,available_qty').order('available_qty',{ascending:false}),supabase.from('consignment_expiry_alerts').select('lot_id,outlet_id,variant_id,expires_at,remaining_qty,alert_level').order('expires_at')]);const failed=b.error||a.error;if(failed)setError(failed.message);else{setBalances((b.data||[]) as InventoryBalance[]);setAlerts((a.data||[]) as ExpiryAlert[]);}setLoading(false);},[]);
+  const load=useCallback(async()=>{if(!supabase){setLoading(false);return;}setLoading(true);const [b,a]=await Promise.all([fetchAllPagesResult<any>(supabase.from('inventory_balances').select('organization_id,outlet_id,variant_id,available_qty').order('available_qty',{ascending:false}).order('variant_id').order('outlet_id')),fetchAllPagesResult<any>(supabase.from('consignment_expiry_alerts').select('lot_id,outlet_id,variant_id,expires_at,remaining_qty,alert_level').order('expires_at').order('lot_id'))]);const failed=b.error||a.error;if(failed)setError(failed.message);else{setBalances((b.data||[]) as InventoryBalance[]);setAlerts((a.data||[]) as ExpiryAlert[]);}setLoading(false);},[]);
   useEffect(()=>{void load();},[load]);
   return <section className="inventory-workspace"><div className="welcome-row"><div><span className="eyebrow">PHASE 2 / STOCK LEDGER</span><h1>Persediaan <em>tersedia.</em></h1><p>Saldo dihitung dari ledger pergerakan, bukan dari input angka stok manual.</p></div><button className="outline-button" onClick={()=>{void reloadReferences();void load();}}><RefreshCw size={15}/> Segarkan</button></div><Feedback error={error||referenceError} notice=""/><div className="stats-grid inventory-stats"><article className="stat-card"><div className="stat-top">SKU dengan stok</div><strong className="stat-value">{loading?'—':balances.filter(b=>b.available_qty>0).length}</strong><div className="stat-note">Saldo ledger di atas nol</div></article><article className="stat-card"><div className="stat-top">Total unit tersedia</div><strong className="stat-value">{loading?'—':balances.reduce((n,b)=>n+Number(b.available_qty),0).toLocaleString('id-ID')}</strong><div className="stat-note">Seluruh outlet yang dapat diakses</div></article><article className="stat-card"><div className="stat-top">Lot perlu perhatian</div><strong className="stat-value">{loading?'—':alerts.length}</strong><div className="stat-note">H-7, H-3, atau melewati 30 hari</div></article></div><section className="panel"><div className="panel-heading"><div><span className="eyebrow">CURRENT BALANCE</span><h3>Saldo persediaan per outlet & SKU</h3></div></div>{loading?<div className="table-empty">Memuat ledger…</div>:<div className="table-wrap"><table className="data-table"><thead><tr><th>SKU</th><th>VARIAN</th><th>OUTLET</th><th>QTY TERSEDIA</th></tr></thead><tbody>{balances.map(b=>{const v=variantMap.get(b.variant_id);return <tr key={`${b.outlet_id}-${b.variant_id}`}><td><strong>{v?.sku||'SKU'}</strong></td><td>{v?.variant_name||'—'}</td><td>{outletMap.get(b.outlet_id)||'—'}</td><td><strong>{b.available_qty}</strong></td></tr>;})}{balances.length===0&&<tr><td colSpan={4}>Belum ada stok yang lolos inspeksi.</td></tr>}</tbody></table></div>}</section><section className="panel"><div className="panel-heading"><div><span className="eyebrow">CONSIGNMENT AGING</span><h3>Pengingat masa titipan</h3></div></div><div className="table-wrap"><table className="data-table"><thead><tr><th>SKU</th><th>OUTLET</th><th>SISA LOT</th><th>JATUH TEMPO</th><th>ALERT</th></tr></thead><tbody>{alerts.map(a=><tr key={a.lot_id}><td><strong>{variantMap.get(a.variant_id)?.sku||'—'}</strong></td><td>{outletMap.get(a.outlet_id)||'—'}</td><td>{a.remaining_qty}</td><td>{formatDate(new Date(a.expires_at))}</td><td><span className={a.alert_level==='expired'?'status-draft':'status-active'}>{a.alert_level}</span></td></tr>)}{alerts.length===0&&<tr><td colSpan={5}>Tidak ada lot yang sedang memasuki jangka pengingat.</td></tr>}</tbody></table></div></section></section>;
 }

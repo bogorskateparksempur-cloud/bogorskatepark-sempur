@@ -8,13 +8,14 @@ const migrations = (await readdir(migrationsDir)).filter((name) => name.endsWith
 const tests = (await readdir(testsDir)).filter((name) => name.endsWith('.sql')).sort();
 const errors = [];
 
-if (migrations.length !== 28) errors.push(`Expected 28 migrations, found ${migrations.length}`);
+if (migrations.length !== 29) errors.push(`Expected 29 migrations, found ${migrations.length}`);
 const expectedPrefixes = [
   ...Array.from({ length: 24 }, (_, i) => `202612140${String(i + 1).padStart(3, '0')}_`),
   '20261215161930_',
   '20261215162000_',
   '20261216100000_',
   '20261217090000_',
+  '20261219120000_',
 ];
 for (let i = 0; i < migrations.length; i += 1) {
   if (!migrations[i].startsWith(expectedPrefixes[i] || '\\0')) {
@@ -46,6 +47,7 @@ const requiredTests = [
   'single_active_store_security_smoke.sql',
   'pos_payment_evidence_access_smoke.sql',
   'pos_operational_sales_summary_smoke.sql',
+  'api_roles_privilege_hardening_smoke.sql',
 ];
 for (const name of requiredTests) {
   if (!tests.includes(name)) errors.push(`Required SQL smoke test missing: ${name}`);

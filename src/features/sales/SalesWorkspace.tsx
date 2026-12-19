@@ -6,6 +6,7 @@ import { formatDate } from '../../lib/format';
 import { uploadFinancialEvidence } from '../../lib/evidence';
 import { createPosSaleDraft, finalizePosSale, getPosIntegrationContract, PosIntegrationError, recordPosPayment } from '../../lib/posIntegration';
 import { beginOfflineSessionClose, cancelOfflineSessionClose, createOfflineQueueBackup, createOfflineSaleIntent, finalizeOfflineSessionClose, listOfflineSaleIntents, removeOfflineSaleIntent, recoverOfflineSessionClose, restoreOfflineQueueBackup, saveOfflineSaleIntent, subscribeOfflineQueue, type OfflineSaleIntent } from '../pos/offlineQueue';
+import { fetchAllPagesResult } from '../../lib/pagination';
 
 type Variant = { id:string; sku:string; barcode:string|null; variant_name:string; is_active:boolean; product_id:string; brand_id:string };
 type Product = { id:string; product_name:string; is_active:boolean };
@@ -69,10 +70,10 @@ export function SalesWorkspace({role='owner'}:{role?:'owner'|'admin'|'supervisor
       await getPosIntegrationContract(supabase);
       const [outletRes,productRes,variantRes,priceRes,balanceRes,saleRes,unknownRes]=await Promise.all([
         supabase.from('outlets').select('id').eq('is_active',true).order('created_at').limit(1).single(),
-        supabase.from('products').select('id,product_name,is_active').eq('is_active',true),
-        supabase.from('product_variants').select('id,sku,barcode,variant_name,is_active,product_id,brand_id').eq('is_active',true),
-        supabase.from('product_prices').select('variant_id,selling_price,effective_from,effective_until').order('effective_from',{ascending:false}),
-        supabase.from('sellable_inventory_balances').select('variant_id,outlet_id,available_qty'),
+        fetchAllPagesResult<any>(supabase.from('products').select('id,product_name,is_active').eq('is_active',true).order('id')),
+        fetchAllPagesResult<any>(supabase.from('product_variants').select('id,sku,barcode,variant_name,is_active,product_id,brand_id').eq('is_active',true).order('id')),
+        fetchAllPagesResult<any>(supabase.from('product_prices').select('variant_id,selling_price,effective_from,effective_until').order('effective_from',{ascending:false}).order('id')),
+        fetchAllPagesResult<any>(supabase.from('sellable_inventory_balances').select('variant_id,outlet_id,available_qty').order('variant_id').order('outlet_id')),
         supabase.from('sales').select('id,transaction_number,status,payment_state,amount_due,created_at,store_share,brand_payable').order('created_at',{ascending:false}).limit(50),
         supabase.from('unresolved_sale_payment_attempts').select('id,sale_id,tender_type,amount,provider_reference,created_at').order('created_at',{ascending:false}).limit(50),
       ]);

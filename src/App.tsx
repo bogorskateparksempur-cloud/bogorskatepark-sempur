@@ -19,6 +19,7 @@ import { FinanceWorkspace } from './features/finance/FinanceWorkspace';
 import { ReportsWorkspace, SettingsWorkspace } from './features/admin/ReportsSettingsWorkspaces';
 import { HRWorkspace } from './features/hr/HRWorkspace';
 import { BrandContractsModal } from './features/master/BrandContracts';
+import { fetchAllPages, fetchAllPagesResult } from './lib/pagination';
 
 type NavItem = { label: string; icon: typeof LayoutDashboard; group: string };
 type ConsignmentAlert = { lot_id:string; variant_id:string; outlet_id:string; remaining_qty:number|string; expires_at:string; alert_level:string };
@@ -43,7 +44,6 @@ const navItems: NavItem[] = [
 ];
 
 const AUTH_REQUEST_TIMEOUT_MS = 12_000;
-async function fetchAllPages<T>(query:any,pageSize=500):Promise<T[]>{const rows:T[]=[];for(let offset=0;;offset+=pageSize){const {data,error}=await query.range(offset,offset+pageSize-1);if(error)throw error;const page=(data||[]) as T[];rows.push(...page);if(page.length<pageSize)break;}return rows;}
 
 function withTimeout<T>(request: PromiseLike<T>, timeoutMs: number, operation: string): Promise<T> {
   return new Promise<T>((resolve, reject) => {
@@ -173,6 +173,7 @@ function AppShell({ session, role }: { session: Session; role: 'owner'|'admin'|'
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
+  const [signOutError, setSignOutError] = useState('');
   const [alertsOpen,setAlertsOpen] = useState(false);
   const [alertsLoading,setAlertsLoading] = useState(false);
   const [alertsError,setAlertsError] = useState('');
@@ -191,8 +192,8 @@ function AppShell({ session, role }: { session: Session; role: 'owner'|'admin'|'
     try{
       const [alertRes,variantRes,outletRes,notificationRes]=await Promise.all([
         supabase.from('consignment_expiry_alerts').select('lot_id,variant_id,outlet_id,remaining_qty,expires_at,alert_level').in('alert_level',['H-7','H-3','expired']).order('expires_at',{ascending:true}).limit(50),
-        supabase.from('product_variants').select('id,sku,variant_name'),
-        supabase.from('outlets').select('id,name'),
+        fetchAllPagesResult<any>(supabase.from('product_variants').select('id,sku,variant_name').order('id')),
+        fetchAllPagesResult<any>(supabase.from('outlets').select('id,name').order('id')),
         supabase.from('operational_notifications').select('id,title,body,read_at,created_at').order('created_at',{ascending:false}).limit(30),
       ]);
       if(alertRes.error||variantRes.error||outletRes.error)throw alertRes.error||variantRes.error||outletRes.error;
@@ -217,10 +218,22 @@ function AppShell({ session, role }: { session: Session; role: 'owner'|'admin'|'
   }
 
   async function signOut() {
-    if (!supabase) return;
+    if (!supabase || signingOut) return;
     setSigningOut(true);
-    try { await supabase.auth.signOut(); }
-    finally { setSigningOut(false); }
+    setSignOutError('');
+    try {
+      // A browser account switch only needs to clear this browser's session.
+      // Global sign-out calls the Auth admin endpoint and can be rejected with 403
+      // for ordinary staff accounts; local scope avoids revoking other sessions.
+      const { error } = await supabase.auth.signOut({ scope: 'local' });
+      if (error) throw error;
+      setProfileOpen(false);
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error || '');
+      setSignOutError(detail ? `Logout gagal: ${detail}` : 'Logout gagal. Coba muat ulang halaman.');
+    } finally {
+      setSigningOut(false);
+    }
   }
 
   return <div className="app-shell">
@@ -233,7 +246,7 @@ function AppShell({ session, role }: { session: Session; role: 'owner'|'admin'|'
     </aside>
     <main className="main-area">
       <ConnectionHealth session={session}/>
-      <header className="topbar"><div className="topbar-left"><button className="icon-button mobile-menu" onClick={()=>setSidebarOpen(true)} aria-label="Buka navigasi"><Menu size={20}/></button><div className="breadcrumb">Workspace <span>/</span> <strong>{active}</strong></div></div><div className="topbar-actions"><div className="today-chip"><CalendarDays size={15}/>{formatDate(new Date())}</div><div className="notification-wrap"><button className="icon-button notification-button" aria-label="Notifikasi masa titipan" aria-expanded={alertsOpen} onClick={toggleAlerts}><Bell size={18}/>{(alerts.length>0||scheduledNotifications.some(n=>!n.read_at))&&<i/>}</button>{alertsOpen&&<section className="notification-panel" aria-label="Peringatan masa titipan"><div className="notification-panel-head"><div><strong>Peringatan operasional</strong><small>Masa titipan · data langsung</small></div><button className="notification-refresh" onClick={()=>{setAlerts([]);void loadAlerts();}} disabled={alertsLoading} aria-label="Muat ulang peringatan"><RefreshCw size={14}/></button></div>{alertsLoading?<p className="notification-state">Memuat peringatan…</p>:alertsError?<p className="notification-state notification-error">{alertsError}</p>:alerts.length===0?<p className="notification-state">Tidak ada lot H-7, H-3, atau melewati jatuh tempo saat ini.</p>:<div className="notification-list">{alerts.map(a=><button key={a.lot_id} className="notification-item" onClick={()=>{setActive('Persediaan');setAlertsOpen(false);}}><span className={a.alert_level==='expired'?'notification-level expired':'notification-level'}>{a.alert_level}</span><span><strong>{a.sku} · {a.variant_name}</strong><small>{a.outlet_name} · sisa {a.remaining_qty} · jatuh tempo {formatDate(new Date(a.expires_at))}</small></span></button>)}</div>}{scheduledNotifications.length>0&&<div className="notification-list"><div className="notification-panel-head"><strong>Notifikasi terjadwal</strong><small>{scheduledNotifications.filter(n=>!n.read_at).length} belum dibaca</small></div>{scheduledNotifications.map(n=><button key={n.id} className="notification-item" onClick={()=>void markNotificationRead(n.id)}><span className="notification-level">{n.read_at?'DIBACA':'BARU'}</span><span><strong>{n.title}</strong><small>{n.body}</small></span></button>)}</div>}<button className="notification-footer" onClick={()=>{setActive('Persediaan');setAlertsOpen(false);}}>Buka persediaan</button></section>}</div><div className="profile-wrap"><button className="profile-button" onClick={()=>setProfileOpen(v=>!v)}><span className="avatar">{(session.user.email?.[0]||'O').toUpperCase()}</span><span className="profile-text"><strong>{role==='owner'?'Owner':role==='admin'?'Admin':role==='supervisor'?'Supervisor':role==='staff'?'Staff':'Kasir'}</strong><small>{session.user.email}</small></span><ChevronDown size={15}/></button>{profileOpen&&<div className="profile-menu"><div className="profile-menu-head"><strong>{session.user.email}</strong><small>{role} account</small></div><button onClick={signOut} disabled={signingOut}><LogOut size={15}/>{signingOut?'Keluar…':'Keluar dari akun'}</button></div>}</div></div></header>
+      <header className="topbar"><div className="topbar-left"><button className="icon-button mobile-menu" onClick={()=>setSidebarOpen(true)} aria-label="Buka navigasi"><Menu size={20}/></button><div className="breadcrumb">Workspace <span>/</span> <strong>{active}</strong></div></div><div className="topbar-actions"><div className="today-chip"><CalendarDays size={15}/>{formatDate(new Date())}</div><div className="notification-wrap"><button className="icon-button notification-button" aria-label="Notifikasi masa titipan" aria-expanded={alertsOpen} onClick={toggleAlerts}><Bell size={18}/>{(alerts.length>0||scheduledNotifications.some(n=>!n.read_at))&&<i/>}</button>{alertsOpen&&<section className="notification-panel" aria-label="Peringatan masa titipan"><div className="notification-panel-head"><div><strong>Peringatan operasional</strong><small>Masa titipan · data langsung</small></div><button className="notification-refresh" onClick={()=>{setAlerts([]);void loadAlerts();}} disabled={alertsLoading} aria-label="Muat ulang peringatan"><RefreshCw size={14}/></button></div>{alertsLoading?<p className="notification-state">Memuat peringatan…</p>:alertsError?<p className="notification-state notification-error">{alertsError}</p>:alerts.length===0?<p className="notification-state">Tidak ada lot H-7, H-3, atau melewati jatuh tempo saat ini.</p>:<div className="notification-list">{alerts.map(a=><button key={a.lot_id} className="notification-item" onClick={()=>{setActive('Persediaan');setAlertsOpen(false);}}><span className={a.alert_level==='expired'?'notification-level expired':'notification-level'}>{a.alert_level}</span><span><strong>{a.sku} · {a.variant_name}</strong><small>{a.outlet_name} · sisa {a.remaining_qty} · jatuh tempo {formatDate(new Date(a.expires_at))}</small></span></button>)}</div>}{scheduledNotifications.length>0&&<div className="notification-list"><div className="notification-panel-head"><strong>Notifikasi terjadwal</strong><small>{scheduledNotifications.filter(n=>!n.read_at).length} belum dibaca</small></div>{scheduledNotifications.map(n=><button key={n.id} className="notification-item" onClick={()=>void markNotificationRead(n.id)}><span className="notification-level">{n.read_at?'DIBACA':'BARU'}</span><span><strong>{n.title}</strong><small>{n.body}</small></span></button>)}</div>}<button className="notification-footer" onClick={()=>{setActive('Persediaan');setAlertsOpen(false);}}>Buka persediaan</button></section>}</div><div className="profile-wrap"><button className="profile-button" onClick={()=>setProfileOpen(v=>!v)}><span className="avatar">{(session.user.email?.[0]||'O').toUpperCase()}</span><span className="profile-text"><strong>{role==='owner'?'Owner':role==='admin'?'Admin':role==='supervisor'?'Supervisor':role==='staff'?'Staff':'Kasir'}</strong><small>{session.user.email}</small></span><ChevronDown size={15}/></button>{profileOpen&&<div className="profile-menu"><div className="profile-menu-head"><strong>{session.user.email}</strong><small>{role} account</small></div>{signOutError&&<div className="profile-menu-error" role="alert">{signOutError}</div>}<button onClick={signOut} disabled={signingOut}><LogOut size={15}/>{signingOut?'Keluar…':'Keluar dari akun'}</button></div>}</div></div></header>
       <div className="page-content">
         {active==='SDM & Payroll' ? <HRWorkspace role={role}/> : active==='Ringkasan' ? <Dashboard onNavigate={setActive} allowed={allowedViews}/> : active==='Brand & Pemilik' ? <BrandManagement/> : active==='Produk & SKU' ? <ProductManagement/> : active==='Penerimaan Barang' ? <ReceivingWorkspace/> : active==='Persediaan' ? <InventoryWorkspace/> : active==='Stock Opname' ? <StocktakeWorkspace/> : active==='Penjualan' ? <SalesWorkspace role={role==='staff'?'cashier':role}/> : active==='Retur & Refund' ? <ReturnsAndAdjustmentsWorkspace role={role==='staff'?'cashier':role} focus="returns"/> : active==='Koreksi Biaya Provider' ? <ReturnsAndAdjustmentsWorkspace role={role==='staff'?'cashier':role} focus="provider-fees"/> : ['Pembayaran','Settlement Brand','Pengeluaran'].includes(active) ? <FinanceWorkspace focus={active==='Pengeluaran'?'expenses':active==='Settlement Brand'?'settlement':'payments'}/> : active==='Laporan' ? <ReportsWorkspace/> : active==='Pengaturan' ? <SettingsWorkspace/> : <ModulePlaceholder title={active}/>}
         <footer className="page-footer"><span>BOGOR COLLECTIVE MARKET</span><span>Development build · v{APP_VERSION} · gerbang acceptance produksi belum selesai</span></footer>
@@ -262,7 +275,7 @@ function Dashboard({ onNavigate, allowed }: { onNavigate: (v:string)=>void; allo
       try{
         const org=await supabase.from('organizations').select('id').eq('slug','bogor-collective-market').single();
         if(org.error||!org.data?.id)throw org.error||new Error('Organisasi BCM tidak ditemukan.');
-        const activeOutletRes=await supabase.from('outlets').select('id').eq('organization_id',org.data.id).eq('is_active',true);
+        const activeOutletRes=await supabase.from('outlets').select('id').eq('organization_id',org.data.id).eq('is_active',true).limit(2);
         if(activeOutletRes.error)throw activeOutletRes.error;
         if(!activeOutletRes.data||activeOutletRes.data.length!==1)throw new Error('BCM harus memiliki tepat satu toko aktif. Dashboard dihentikan agar laporan tidak berbeda dari POS.');
         const activeOutletId=activeOutletRes.data[0].id;
@@ -405,9 +418,9 @@ function BrandManagement() {
       if (org.error || !org.data?.id) throw new Error('Organisasi BCM belum tersedia atau akses database belum siap.');
       setOrgId(org.data.id);
       const [o,b,c] = await Promise.all([
-        supabase.from('brand_owners').select('id,full_name,phone,email,is_active').eq('organization_id',org.data.id).order('full_name'),
-        supabase.from('brands').select('id,owner_id,brand_code,name,sku_prefix,description,contact_phone,contact_email,is_active').eq('organization_id',org.data.id).order('name'),
-        supabase.from('brand_contracts').select('id,brand_id,contract_number,starts_on,ends_on,status,settlement_frequency').eq('organization_id',org.data.id).order('starts_on',{ascending:false}),
+        fetchAllPagesResult<any>(supabase.from('brand_owners').select('id,full_name,phone,email,is_active').eq('organization_id',org.data.id).order('full_name').order('id')),
+        fetchAllPagesResult<any>(supabase.from('brands').select('id,owner_id,brand_code,name,sku_prefix,description,contact_phone,contact_email,is_active').eq('organization_id',org.data.id).order('name').order('id')),
+        fetchAllPagesResult<any>(supabase.from('brand_contracts').select('id,brand_id,contract_number,starts_on,ends_on,status,settlement_frequency').eq('organization_id',org.data.id).order('starts_on',{ascending:false}).order('id')),
       ]);
       if (o.error) throw o.error; if (b.error) throw b.error; if (c.error) throw c.error;
       setOwners((o.data||[]) as OwnerRow[]); setBrands((b.data||[]) as BrandRow[]); setContracts((c.data||[]) as ContractRow[]);
@@ -496,10 +509,10 @@ function ProductManagement() {
     setLoading(true); setError('');
     try {
       const [b,p,v,pr] = await Promise.all([
-        supabase.from('brands').select('id,owner_id,brand_code,name,sku_prefix,description,contact_phone,contact_email,is_active').order('name'),
-        supabase.from('products').select('id,brand_id,product_name,category,description,is_active,created_at').order('created_at',{ascending:false}),
-        supabase.from('product_variants').select('id,product_id,sku,barcode,variant_name,size,color,is_active').order('sku'),
-        supabase.from('product_prices').select('id,variant_id,selling_price,effective_from,effective_until,change_reason').order('effective_from',{ascending:false}),
+        fetchAllPagesResult<any>(supabase.from('brands').select('id,owner_id,brand_code,name,sku_prefix,description,contact_phone,contact_email,is_active').order('name').order('id')),
+        fetchAllPagesResult<any>(supabase.from('products').select('id,brand_id,product_name,category,description,is_active,created_at').order('created_at',{ascending:false}).order('id')),
+        fetchAllPagesResult<any>(supabase.from('product_variants').select('id,product_id,sku,barcode,variant_name,size,color,is_active').order('sku').order('id')),
+        fetchAllPagesResult<any>(supabase.from('product_prices').select('id,variant_id,selling_price,effective_from,effective_until,change_reason').order('effective_from',{ascending:false}).order('id')),
       ]);
       if (b.error) throw b.error; if (p.error) throw p.error; if (v.error) throw v.error; if (pr.error) throw pr.error;
       setBrands((b.data||[]) as BrandRow[]); setProducts((p.data||[]) as ProductRow[]);
@@ -649,12 +662,12 @@ function formatRupiah(value:number) {
 }
 
 function AccessDenied() {
-  async function signOut() { if (supabase) await supabase.auth.signOut(); }
+  async function signOut() { if (supabase) { const { error } = await supabase.auth.signOut({ scope: 'local' }); if (error) console.error('Local sign-out failed:', error); } }
   return <main className="login-shell"><section className="login-panel"><div className="login-panel-inner"><span className="eyebrow">AKSES WORKSPACE</span><h2 style={{fontFamily:'Manrope',letterSpacing:'-.05em'}}>Akses belum diberikan.</h2><p style={{color:'var(--muted)',fontSize:13,lineHeight:1.7}}>Akun ini belum memiliki peran aktif yang diizinkan untuk Management System. Minta owner menetapkan peran dan status akun melalui proses administrasi yang aman.</p><button className="primary-button full" onClick={signOut}>Keluar</button></div></section></main>;
 }
 
 function AccessUnavailable({ message, onRetry, checking }: { message: string; onRetry: () => void; checking: boolean }) {
-  return <main className="login-shell"><section className="login-panel"><div className="login-panel-inner"><span className="eyebrow">KONEKSI DATABASE</span><h2 style={{fontFamily:'Manrope',letterSpacing:'-.05em'}}>Akses sedang tertunda.</h2><p style={{color:'var(--muted)',fontSize:13,lineHeight:1.7}}>Sesi login tersedia, tetapi BCM belum dapat memverifikasi peran akun melalui database. Data tidak akan dibuka dengan hak akses sementara.</p><div className="setup-notice" role="alert"><AlertCircle size={20}/><div><strong>Verifikasi belum berhasil</strong><p>{message}</p></div></div><button className="primary-button full" onClick={onRetry} disabled={checking}>{checking?'Memeriksa…':'Coba verifikasi lagi'}</button><button className="text-button" onClick={()=>void (supabase?.auth.signOut())}>Keluar dari akun</button></div></section></main>;
+  return <main className="login-shell"><section className="login-panel"><div className="login-panel-inner"><span className="eyebrow">KONEKSI DATABASE</span><h2 style={{fontFamily:'Manrope',letterSpacing:'-.05em'}}>Akses sedang tertunda.</h2><p style={{color:'var(--muted)',fontSize:13,lineHeight:1.7}}>Sesi login tersedia, tetapi BCM belum dapat memverifikasi peran akun melalui database. Data tidak akan dibuka dengan hak akses sementara.</p><div className="setup-notice" role="alert"><AlertCircle size={20}/><div><strong>Verifikasi belum berhasil</strong><p>{message}</p></div></div><button className="primary-button full" onClick={onRetry} disabled={checking}>{checking?'Memeriksa…':'Coba verifikasi lagi'}</button><button className="text-button" onClick={()=>void (supabase?.auth.signOut({ scope: 'local' }))}>Keluar dari akun</button></div></section></main>;
 }
 
 export default function App() {

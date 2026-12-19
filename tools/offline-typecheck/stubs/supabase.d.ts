@@ -32,7 +32,7 @@ declare module '@supabase/supabase-js' {
       getSession(): Promise<{ data: { session: Session | null }; error: Error | null }>;
       getUser(): Promise<{ data: { user: User | null }; error: Error | null }>;
       signInWithPassword(c: { email: string; password: string }): Promise<{ data: any; error: Error | null }>;
-      signOut(): Promise<{ error: Error | null }>;
+      signOut(options?: { scope?: 'global' | 'local' | 'others' }): Promise<{ error: Error | null }>;
       onAuthStateChange(cb: (event: string, session: Session | null) => void): { data: { subscription: { unsubscribe(): void } } };
     };
     storage: { from(bucket: string): { upload(path: string, body: File | Blob, opts?: any): Promise<{ data: any; error: Error | null }> } };

@@ -4,6 +4,7 @@ import { AlertCircle, CheckCircle2, RefreshCw, ShieldCheck, Upload } from 'lucid
 import { supabase } from '../../lib/supabase';
 import { uploadFinancialEvidence } from '../../lib/evidence';
 import { formatIDR } from '../../lib/format';
+import { fetchAllPagesResult } from '../../lib/pagination';
 
 type Role='owner'|'admin'|'supervisor'|'cashier';
 type Sale={id:string;transaction_number:string;status:string;amount_due:number|string;outlet_id:string};
@@ -31,7 +32,7 @@ export function ReturnsAndAdjustmentsWorkspace({role,focus}:{role:Role;focus?:'r
    supabase.from('sales').select('id,transaction_number,status,amount_due,outlet_id').eq('status','paid').order('created_at',{ascending:false}).limit(300),
    supabase.from('sale_lines').select('id,sale_id,brand_id,sku_snapshot,product_snapshot,quantity,customer_line_amount').limit(3000),
    supabase.from('customer_returns').select('id,return_number,sale_id,resolution,status,refund_amount,reason,created_at').order('created_at',{ascending:false}).limit(200),
-   supabase.from('brands').select('id,name').order('name'),
+   fetchAllPagesResult<any>(supabase.from('brands').select('id,name').order('name').order('id')),
    supabase.from('provider_fee_adjustments').select('id,brand_id,sale_id,fee_amount,status,provider_reference').eq('status','open').order('created_at',{ascending:false}).limit(200),
    supabase.from('brand_return_adjustments').select('id,brand_id,return_id,amount,applied_amount,status').in('status',['open','partially_applied']).order('created_at',{ascending:false}).limit(200),
    supabase.from('brand_settlements').select('id,brand_id,period_start,period_end,total_due,status').in('status',['prepared','approved']).order('period_start',{ascending:false}).limit(200),

@@ -3,6 +3,7 @@ import type { FormEvent } from 'react';
 import { AlertCircle, CheckCircle2, Download, Printer, RefreshCw, Save, ShieldCheck, FileText } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { formatIDR, localDateString, localDateTimeInput } from '../../lib/format';
+import { fetchAllPagesResult } from '../../lib/pagination';
 
 type SaleRow={id:string;transaction_number:string;paid_at:string|null;amount_due:number|string;store_share:number|string;brand_payable:number|string};
 type SettlementRow={id:string;period_start:string;period_end:string;total_due:number|string;status:string;payment_reference:string|null;brands?:{name:string}|null};
@@ -42,7 +43,7 @@ export function ReportsWorkspace(){
 
 function UserAccessManager(){
  const [users,setUsers]=useState<AccessRow[]>([]),[loading,setLoading]=useState(true),[busy,setBusy]=useState(''),[error,setError]=useState(''),[notice,setNotice]=useState('');
- const load=useCallback(async()=>{if(!supabase){setError('Supabase belum dikonfigurasi.');setLoading(false);return;}setLoading(true);setError('');try{const id=await orgId();const r=await supabase.from('user_profiles').select('user_id,full_name,email,role,is_active').eq('organization_id',id).order('created_at');if(r.error)throw r.error;setUsers((r.data||[]) as AccessRow[])}catch(e){setError(errText(e))}finally{setLoading(false)}},[]);
+ const load=useCallback(async()=>{if(!supabase){setError('Supabase belum dikonfigurasi.');setLoading(false);return;}setLoading(true);setError('');try{const id=await orgId();const r=await fetchAllPagesResult<any>(supabase.from('user_profiles').select('user_id,full_name,email,role,is_active').eq('organization_id',id).order('created_at').order('user_id'));if(r.error)throw r.error;setUsers((r.data||[]) as AccessRow[])}catch(e){setError(errText(e))}finally{setLoading(false)}},[]);
  useEffect(()=>{void load()},[load]);
  async function save(user:AccessRow,role:string,active:boolean){if(!supabase)return;setBusy(user.user_id);setError('');setNotice('');try{const r=await supabase.rpc('set_organization_user_access',{p_user_id:user.user_id,p_role:role,p_is_active:active});if(r.error)throw r.error;setNotice(`Akses ${user.email} diperbarui.`);await load()}catch(e){setError(errText(e))}finally{setBusy('')}}
  return <article className="panel brand-panel" style={{marginBottom:15}}><div className="panel-heading"><div><span className="eyebrow">ACCESS GOVERNANCE</span><h2>Pengguna & peran akses</h2><p className="form-hint">Akun dibuat melalui Supabase Auth. Setelah pengguna berhasil mendaftar/diundang, owner menetapkan peran di sini.</p></div><button className="outline-button" onClick={()=>void load()} disabled={loading}><RefreshCw size={14}/> Segarkan</button></div>

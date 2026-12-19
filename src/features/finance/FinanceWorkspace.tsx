@@ -4,6 +4,7 @@ import { BookOpen,CheckCircle2,RefreshCw,Wallet } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { formatDate } from '../../lib/format';
 import { uploadFinancialEvidence } from '../../lib/evidence';
+import { fetchAllPagesResult } from '../../lib/pagination';
 type Settlement={id:string;brand_id:string;period_start:string;period_end:string;due_date:string;brand_payable:string|number;discount_borne:string|number;transaction_fees:string|number;compensation_payable:string|number;gross_sales:string|number;total_due:string|number;status:string};
 type Expense={id:string;expense_number:string;expense_date:string;category:string;description:string;amount:string|number;status:string};
 type Journal={id:string;journal_number:string;journal_date:string;description:string;total_debit:string|number;total_credit:string|number;source_type:string;source_id:string};
@@ -33,13 +34,13 @@ export function FinanceWorkspace({focus}:{focus?:'settlement'|'payments'|'expens
   supabase.from('journal_entries').select('id,journal_number,journal_date,description,total_debit,total_credit,source_type,source_id').order('journal_date',{ascending:false}).limit(50),
   supabase.from('sales').select('id,transaction_number,paid_at,amount_due').eq('status','paid').order('paid_at',{ascending:false}).limit(50),
   supabase.from('outlets').select('id').eq('is_active',true).order('created_at').limit(1).maybeSingle(),
-  supabase.from('brands').select('id,name').eq('is_active',true).order('name'),
+  fetchAllPagesResult<any>(supabase.from('brands').select('id,name').eq('is_active',true).order('name').order('id')),
   supabase.from('accounting_trial_balance').select('*').order('account_code'),
   supabase.from('accounting_profit_loss').select('*').order('account_code'),
   supabase.from('accounting_balance_sheet').select('*').order('journal_date',{ascending:false}).limit(500),
   supabase.from('accounting_cash_movements').select('*').order('journal_date',{ascending:false}).limit(50),
-  supabase.from('accounting_period_locks').select('id,period_start,period_end,close_reason,closed_at').order('period_start',{ascending:false}),
-  supabase.from('bank_holidays').select('id,holiday_date,holiday_name,source_reference').order('holiday_date',{ascending:true})]);for(const r of [s,e,j,p,o,b,tb,pl,bs,cm,locks,hol])if(r.error)throw r.error;setSettlements(s.data||[]);setExpenses(e.data||[]);setJournals(j.data||[]);setPaidSales(p.data||[]);setOutlet(o.data?.id||'');setBrands(b.data||[]);setTrialBalance(tb.data||[]);setProfitLoss(pl.data||[]);setBalanceSheet(bs.data||[]);setCashMovements(cm.data||[]);setPeriodLocks(locks.data||[]);setHolidays(hol.data||[]);
+  fetchAllPagesResult<any>(supabase.from('accounting_period_locks').select('id,period_start,period_end,close_reason,closed_at').order('period_start',{ascending:false}).order('id')),
+  fetchAllPagesResult<any>(supabase.from('bank_holidays').select('id,holiday_date,holiday_name,source_reference').order('holiday_date',{ascending:true}).order('id'))]);for(const r of [s,e,j,p,o,b,tb,pl,bs,cm,locks,hol])if(r.error)throw r.error;setSettlements(s.data||[]);setExpenses(e.data||[]);setJournals(j.data||[]);setPaidSales(p.data||[]);setOutlet(o.data?.id||'');setBrands(b.data||[]);setTrialBalance(tb.data||[]);setProfitLoss(pl.data||[]);setBalanceSheet(bs.data||[]);setCashMovements(cm.data||[]);setPeriodLocks(locks.data||[]);setHolidays(hol.data||[]);
  }catch(err){setError(err instanceof Error?err.message:'Data keuangan gagal dimuat. Pastikan seluruh migration Phase 0–4 telah diterapkan pada project pengujian.');}finally{setLoading(false);}},[]);
  useEffect(()=>{void load();},[load]);
  useEffect(()=>{if(!focus)return;const el=document.getElementById(`finance-${focus}`);if(el&&typeof el.scrollIntoView==='function')el.scrollIntoView({behavior:'smooth',block:'start'});},[focus]);

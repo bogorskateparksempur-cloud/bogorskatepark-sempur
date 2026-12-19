@@ -27,7 +27,7 @@ test('shipped migrations: zero structural security/integrity errors (source-leve
 
 test('auditor actually parsed the schema (guards against a vacuous PASS)', async () => {
   const { summary } = await auditMigrations(MIGRATIONS);
-  assert.equal(summary.migrations, 28);
+  assert.equal(summary.migrations, 29);
   assert.ok(summary.tables >= 60, `tables parsed: ${summary.tables}`);
   assert.equal(summary.tablesWithRls, summary.tables, 'every public table must have RLS enabled');
   assert.ok(summary.securityDefiner >= 72, `security definer functions parsed: ${summary.securityDefiner}`);
