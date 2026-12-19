@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.7.23] — CORE ⇄ POS synchronization audit: contract revision 26 and PostgreSQL-backed integration suite
+
+- Audited the two-application ("cloning") architecture: one Supabase database owned by Core, POS reading read models and writing only through idempotent RPCs. Classification and evidence: `docs/AUDIT_ARSITEKTUR_CLONING_BCM_2026-12-19.md`.
+- Migration 028: POS contract schema revision 26 with the read-only RPC `get_pos_operational_sales_summary` (canonical verified-tender rule, Asia/Jakarta business day, the cashier's own visibility), the capability `operational_sales_summary_rpc`, and the `brands`, `brand_contracts` and `variant_active_prices` read models declared in the contract; `server_release` is now 0.7.23. Purely additive; revision-25 clients keep working. Fixes the false "payment totals do not match" alert for owner-reconciled QRIS/transfer sales.
+- Added a PostgreSQL-backed integration suite (61 tests, `npm run test:integration`) and a reusable kit that the POS repository imports; CI job `integration` on `postgres:17`. Runs every migration, then drives both applications as the `authenticated` role: new products/prices/stock reach the terminal; a POS sale leaves one payment, one stock deduction and one balanced 85:15 journal; replay, payload binding and concurrency; stale-price terminals; a books checker proven to fail on corrupted books.
+- Fixed three stale SQL smoke assertions (mutation-checked); the staging acceptance runner now matches the migration ledger by version or name; added a test that the contract never advertises a release newer than the package.
+- Documented authority per domain and the synchronization mechanism; residual risks (`docs/RESIDUAL_RISKS_v0.7.23.md`): drafts do not reserve stock, non-cash sales are final only after owner reconciliation, Realtime is inert, POS has no returns screen.
+- No production database or Supabase project was modified. Migrations 026–028 are not applied to staging; PostgreSQL 17, hosted behaviour and device acceptance remain required.
+
 ## [0.7.22] — Internal access boundary and POS payment evidence Storage policy
 
 - Corrected BCM product boundary: internal BCM staff only; Brand owners have no login or access.

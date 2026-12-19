@@ -1,6 +1,6 @@
 # Test Execution v0.7.18 — 2026-12-16
 
-> Historical checkpoint: figures below describe the version/date named in this document, not the current v0.7.22 source inventory. See `RELEASE_REPORT_v0.7.22.md` for the current source audit.
+> Historical checkpoint: figures below describe the version/date named in this document, not the current v0.7.23 source inventory. See `RELEASE_REPORT_v0.7.23.md` for the current source audit.
 
 
 - POS v0.18.0: `npm test` — 46 passed, 0 failed, 0 skipped.

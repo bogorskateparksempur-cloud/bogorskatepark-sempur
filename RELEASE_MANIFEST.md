@@ -1,17 +1,13 @@
-# BCM Management System v0.7.22 — source package manifest (corrected scope)
+# BCM Management System v0.7.23 — source package manifest
 
-- Source baseline: BCM Management System/Core v0.7.22.
-- Ordered migrations: 001–027 (27 files).
-- SQL smoke inventory: 25 files.
-- Automated source tests: 139 passed, 0 failed.
-- Static SQL audit: 0 errors, 0 warnings (source-level only).
-- Offline proxy typecheck: 0 diagnostics (stub declarations; not authoritative).
-- Full dependency-backed typecheck/build: blocked; required dependencies are absent and package-lock is not included.
-- PostgreSQL replay, RLS, concurrency, reconciliation, backup/restore, browser/device and printer acceptance: not run.
-- Migration 026 preflights multiple active outlets and then enforces at most one active outlet per organization.
-- POS contract schema floor: 25; 85:15 allocation unchanged.
-- BCM POS is a separate frontend repository/site and release; Core shares Supabase contracts but does not bundle POS source or build output.
-- Product boundary: internal BCM staff only. Individual Brand owners do not log in or access the application. `brand_owners` is internal contact/master data; `user_profiles.role='owner'` is an internal BCM organization role.
-- No production data or deployment was modified.
+- Source baseline: BCM Management System/Core v0.7.23 (CORE ⇄ POS synchronization audit).
+- Ordered migrations: 001–028 (28 files); SQL smoke files: 26 (23 executable in-database, 3 psql scripts for staging).
+- POS contract: `bcm.pos` v1, schema revision 26 (migration 028). Companion application: BCM POS v0.18.2.
+- Automated source tests: 140 passed, 0 failed, 2 skipped by design (`npm test`).
+- Integration tests: 61 passed, 0 failed on PostgreSQL 16.15 (`npm run test:integration`); CI job on PostgreSQL 17.
+- Static SQL audit: 28 migrations, 0 errors, 0 warnings. TypeScript and production build: pass.
+- Not verified: PostgreSQL 17 locally, hosted Supabase (migrations 026–028 not applied to staging), Auth/Storage/Realtime, devices, printer, Netlify.
+- Boundary: internal BCM staff only; Brand owners have no login. Allocation Brand 85% / BCM Store 15%.
 
-This is a complete source delivery candidate, not a production-approved release.
+This is a source delivery candidate, not a production-approved release. See `docs/RELEASE_REPORT_v0.7.23.md`,
+`docs/TEST_EXECUTION_v0.7.23.md`, `docs/RESIDUAL_RISKS_v0.7.23.md` and `docs/OWNER_DECISIONS_v0.7.23.md`.

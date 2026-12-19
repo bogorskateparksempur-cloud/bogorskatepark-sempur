@@ -1,17 +1,18 @@
-> Current development checkpoint: v0.7.22 (Brand/SKU net sales after completed returns and consignment expiry dashboard; all production acceptance gates remain independently blocked until staging evidence exists). This is not a production release.
+> Current development checkpoint: v0.7.23 (CORE ⇄ POS synchronization audit: POS contract revision 26, server-computed POS day summary, PostgreSQL-backed integration suite; all production acceptance gates remain independently blocked until staging evidence exists). This is not a production release.
 
 # Bogor Collective Market — Management System
 
-**Version:** 0.7.22 · **Phase:** 0–8 development increments
+**Version:** 0.7.23 · **Phase:** 0–8 development increments
 
 React 19 + TypeScript + Vite frontend with Supabase Auth/database integration.
 
-## Verification status at v0.7.22 (what is and is not proven)
+## Verification status at v0.7.23 (what is and is not proven)
 
 | Gate | Status | Notes |
 |------|--------|-------|
-| `npm test` (source-contract + static-analysis + model suite) | PASS (139/139) | Source-contract tests do **not** prove the app compiles or the SQL executes. |
-| `npm run verify:migrations`, `npm run audit:sql` | PASS | 27 ordered migrations / 25 SQL smoke tests; static SQL only, SQL is never executed. |
+| `npm test` (source-contract + static-analysis + model suite) | PASS (140/140; 2 proxy-typecheck tests skip by design) | Source-contract tests do **not** prove the app compiles or the SQL executes. |
+| `npm run verify:migrations`, `npm run audit:sql` | PASS | 28 ordered migrations / 26 SQL smoke files; static SQL only, SQL is never executed by these two. |
+| `npm run test:integration` (replays every migration on a throw-away PostgreSQL database and drives it as the `authenticated` role) | PASS (61/61 on PostgreSQL 16.15; CI job on PostgreSQL 17) | Proves CORE ⇄ POS synchronization, idempotency, concurrency and the books. 23 of the 26 SQL smoke files also execute and pass; the other three are psql scripts for staging. |
 | `npm run typecheck:offline` (proxy, stubbed externals) | PASS (0 diagnostics; proxy only) | Proxy only. Authoritative gate is `npm run typecheck`. |
 | `npm run typecheck`, `npm run build` (real dependencies) | **BLOCKED** | npm registry unreachable in the audit sandbox. Run on a networked machine. |
 | PostgreSQL replay, SQL smoke, RLS matrix, concurrency, reconciliation, backup/restore | **NOT RUN** | Need a disposable PostgreSQL/Supabase database. |
@@ -44,7 +45,8 @@ React 19 + TypeScript + Vite frontend with Supabase Auth/database integration.
 - Phase 6 ledger-derived dashboard trend, read-only reports, bounded CSV exports, and printable operations/settlement documents.
 - Legacy embedded cashier route is no longer exposed in Management. The standalone BCM POS owns checkout; Management Penjualan is for transaction monitoring and owner-controlled reconciliation.
 - Phase 8 versioned POS integration contract (`bcm.pos` v1), authenticated backend handshake, typed RPC adapter, draft/payment payload binding, cross-table provider-reference guards on insert/update, and offline queue schema migration with corruption detection and cross-tab notifications.
-- Migration 026 enforces at most one active outlet per organization; migration 027 allows cashiers to upload/read payment evidence only for their own sale. POS contract schema revision 25 is unchanged.
+- Migration 026 enforces at most one active outlet per organization; migration 027 allows cashiers to upload/read payment evidence only for their own sale; migration 028 publishes POS contract schema revision 26 (server-computed operational sales summary; the `brands`, `brand_contracts` and `variant_active_prices` read models). POS v0.18.2 requires revision 26.
+- Authority per domain, synchronization mechanism and the audit of the two-application ("cloning") architecture: `docs/DUAL-APP-DATA-CONSISTENCY.md`, `docs/AUDIT_ARSITEKTUR_CLONING_BCM_2026-12-19.md` (Indonesian), `docs/RESIDUAL_RISKS_v0.7.23.md`.
 
 ## Confirmed internal-only product boundary
 
@@ -100,7 +102,7 @@ Never put a Supabase `service_role` key in frontend environment variables.
 
 - Phase 7 adds an IndexedDB queue for uncommitted offline draft intents, server-side revalidation on sync, keyboard-wedge barcode input, and paid-only receipt preview/browser printing with server-side reprint audit. It is not a full offline PWA, camera barcode integration, hardware print spooler, or automatic PDF archive.
 
-- Migrations 001–026 have not been executed against PostgreSQL/Supabase in this environment. Migration 012 intentionally stops if legacy compensation liabilities have no recognition journal; reconcile those records before applying it.
+- Migrations 001–028 replay cleanly on a local PostgreSQL 16 database in the integration suite, but have not been applied to the hosted Supabase staging project (it is at migration 025). Migration 012 intentionally stops if legacy compensation liabilities have no recognition journal; reconcile those records before applying it.
 - Required runtime/type packages are absent from this working environment. `npm run typecheck` and `npm run build` require dependency installation in a network-enabled environment; the Node source-contract suite validates source contracts but is not a substitute for full TypeScript compilation or a production build. None of these replaces database/runtime verification.
 - RLS, SECURITY DEFINER behavior, concurrency, and transaction rollback require disposable-database integration tests.
 - Chargeback automation, live payment-provider API integration, outbound email/SMS/push delivery, customer store-credit netting, and mixed-tender partial refunds are not implemented. Exchange is currently a separately paid replacement sale linked to a returned sale, with the original purchase refund separately evidenced; it is not a no-cash swap. In-app notification scheduling requires `pg_cron` or a trusted external scheduler. The return journal uses returned sale-line allocations and fails closed if brand/store allocations do not reconcile exactly.
@@ -110,14 +112,14 @@ See `docs/PHASE3_SALES_ENGINE_v0.4.0.md`, `docs/PHASE4_FINANCE_ACCOUNTING_v0.4.1
 
 ## Current development baseline
 
-- Package version: `0.7.22` (development increment; not a production release).
+- Package version: `0.7.23` (development increment; not a production release).
 - Phase 0 architecture and risk artifacts: `docs/PHASE0_ARCHITECTURE_BLUEPRINT.md`, `docs/PHASE0_RISK_REGISTER.md`, and `docs/PHASE_ROADMAP_PHASE0_PHASE8.md`.
 - Phase 1.2 permission/settings migration: `supabase/migrations/202612140005_rbac_settings_hardening.sql`.
 - Phase 2 inventory migrations: `202612140006_inventory_receiving_stocktake.sql` and `202612140007_inventory_returns_exceptions.sql`.
 - Phase 1.2 change record: `docs/PHASE1_CHANGELOG_v0.1.2.md`.
 - Phase 3 increment: `docs/PHASE3_SALES_ENGINE_v0.4.0.md`.
 - Phase 4 increment: `docs/PHASE4_FINANCE_ACCOUNTING_v0.4.1.md`.
-- Current audit and verification status: `docs/AUDIT_v0.7.22_FORENSIC.md` and `docs/TEST_EXECUTION_v0.7.22.md`. Owner decisions that block go-live: `docs/OWNER_DECISIONS_v0.7.22.md`. Prior phase status: `docs/PHASE_STATUS_v0.7.15.md`. The project remains a development build. PostgreSQL migration execution, RLS integration tests, full dependency-based build, and device QA must pass before any release claim.
+- Current audit and verification status: `docs/AUDIT_v0.7.23_FORENSIC.md` and `docs/TEST_EXECUTION_v0.7.23.md`. Residual risks: `docs/RESIDUAL_RISKS_v0.7.23.md`. Owner decisions that block go-live: `docs/OWNER_DECISIONS_v0.7.23.md`. Prior phase status: `docs/PHASE_STATUS_v0.7.15.md`. The project remains a development build. PostgreSQL migration execution, RLS integration tests, full dependency-based build, and device QA must pass before any release claim.
 
 ## History
 

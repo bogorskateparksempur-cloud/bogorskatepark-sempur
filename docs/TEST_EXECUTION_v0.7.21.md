@@ -1,6 +1,6 @@
 # BCM v0.7.21 Test Execution
 
-> Historical checkpoint: figures below describe the version/date named in this document, not the current v0.7.22 source inventory. See `RELEASE_REPORT_v0.7.22.md` for the current source audit.
+> Historical checkpoint: figures below describe the version/date named in this document, not the current v0.7.23 source inventory. See `RELEASE_REPORT_v0.7.23.md` for the current source audit.
 
 
 - `npm test`: 137 passed, 0 failed.
