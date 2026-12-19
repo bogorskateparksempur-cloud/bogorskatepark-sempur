@@ -1,5 +1,7 @@
 # BCM Security Audit — corrected internal operating boundary
 
+> Historical checkpoint (2026-12-16, v0.7.22 / POS v0.18.1): counts, test results and revision numbers below describe that supplied baseline, not the current v0.7.23 source. See `RELEASE_REPORT_v0.7.23.md`, `TEST_EXECUTION_v0.7.23.md` and `AUDIT_ARSITEKTUR_CLONING_BCM_2026-12-19.md` for the current status.
+
 Audit date: 2026-12-16  
 Source baseline: BCM Core/Management v0.7.22 and BCM POS v0.18.1.
 

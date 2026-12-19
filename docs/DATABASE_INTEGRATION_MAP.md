@@ -42,7 +42,7 @@
 - Migration 022 introduced `bcm.pos` v1 metadata and a provisional schema floor.
 - Migration 024 published schema revision 24 after payload-binding and provider-reference protections.
 - Migration 025 hardens trigger-only SECURITY DEFINER function privileges.
-- Migration 026 enforces one active outlet per organization and publishes schema revision 25 plus the required `single_active_store_per_organization` capability. Migration 027 grants internal cashiers upload/read access to evidence for their own POS sale only; it does not alter the POS contract.
+- Migration 026 enforces one active outlet per organization and publishes schema revision 25 plus the required `single_active_store_per_organization` capability. Migration 027 grants internal cashiers upload/read access to evidence for their own POS sale only; it does not alter the POS contract. Migration 028 publishes schema revision 26: the read-only RPC `get_pos_operational_sales_summary`, the capability `operational_sales_summary_rpc`, and the `brands`, `brand_contracts` and `variant_active_prices` read models (additive; revision-25 clients keep working).
 - The 85:15 allocation and offline restrictions are unchanged.
 
 ## Internal access boundary

@@ -1,5 +1,7 @@
 # BCM Next-Generation Implementation Roadmap — corrected product scope
 
+> Historical checkpoint (2026-12-16, v0.7.22 / POS v0.18.1): counts, test results and revision numbers below describe that supplied baseline, not the current v0.7.23 source. See `RELEASE_REPORT_v0.7.23.md`, `TEST_EXECUTION_v0.7.23.md` and `AUDIT_ARSITEKTUR_CLONING_BCM_2026-12-19.md` for the current status.
+
 ## Product objective
 
 BCM is an internal operational and financial management system for authorized Bogor Collective Market staff. POS captures cashier sales; Management supports store administration, stock, accounting, settlement and reporting. Both use one BCM Core/Supabase source of truth. Individual Brand owners have no login or access.
