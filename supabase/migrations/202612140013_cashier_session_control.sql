@@ -104,6 +104,7 @@ begin
   return new;
 end;
 $$;
+revoke all on function public.enforce_open_cashier_session_for_sale() from public, anon;
 drop trigger if exists sales_require_open_cashier_session on public.sales;
 create trigger sales_require_open_cashier_session before insert on public.sales
 for each row execute function public.enforce_open_cashier_session_for_sale();

@@ -60,15 +60,49 @@ test('backup restore requires distinct targets and validates checksum and restor
 test('browser smoke is explicit about login and responsive checks', async () => {
   const script = await read('scripts/browser-smoke.py');
   assert.match(script, /Selamat datang/);
-  assert.match(script, /POS Kasir/);
+  assert.match(script, /Retur & Refund/);
   assert.match(script, /scrollWidth/);
 });
 
-test('migration replay config still includes exactly 24 ordered migrations', async () => {
+test('migration replay config still includes exactly 28 ordered migrations', async () => {
   const files = (await readdir(new URL('supabase/migrations/', root))).filter((x) => x.endsWith('.sql')).sort();
-  assert.equal(files.length, 24);
+  assert.equal(files.length, 28);
   assert.match(files[0], /^202612140001/);
-  assert.match(files.at(-1), /^202612140024/);
+  assert.match(files.at(-4), /^20261215161930/);
+  assert.match(files.at(-3), /^20261215162000/);
+  assert.match(files.at(-2), /^20261216100000/);
+  assert.match(files.at(-1), /^20261217090000/);
+});
+
+test('staging migration ledger preserves full timestamps for follow-on migrations', async () => {
+  const runner = await read('scripts/run-staging-acceptance.mjs');
+  const helper = await read('scripts/lib/migration-ledger.mjs');
+  assert.match(runner, /parseMigrationFile\(name\)/);
+  assert.match(runner, /missingLedgerQuery\(entries\)/);
+  assert.match(helper, /\\d\{14\}\|\\d\{12\}/);
+});
+
+test('staging ledger check accepts CLI-style and dashboard/MCP-style ledger rows', async () => {
+  const { parseMigrationFile, missingLedgerQuery } = await import('../scripts/lib/migration-ledger.mjs');
+  const files = (await readdir(new URL('../supabase/migrations/', import.meta.url))).filter((name) => name.endsWith('.sql')).sort();
+  const entries = files.map((name) => {
+    const entry = parseMigrationFile(name);
+    assert.ok(entry, `migration file name must parse: ${name}`);
+    return entry;
+  });
+  // 12-digit sequenced files and 14-digit timestamp files keep their full version.
+  assert.equal(entries[0].version, '202612140001');
+  assert.equal(entries[0].stem, '202612140001_foundation');
+  assert.equal(entries[0].shortName, 'foundation');
+  assert.equal(entries.at(-4).version, '20261215161930');
+  assert.equal(new Set(entries.map((entry) => entry.version)).size, files.length);
+
+  const query = missingLedgerQuery(entries);
+  // A row matches by version (supabase db push) OR by name (dashboard/MCP stamped a new version).
+  assert.match(query, /m\.version = v\.version or m\.name in \(v\.stem, v\.short_name\)/);
+  assert.equal((query.match(/\('\d{12,14}','/g) || []).length, files.length);
+  assert.equal(parseMigrationFile('bad name; drop table x.sql'), null);
+  assert.throws(() => missingLedgerQuery([{ version: '1', stem: "x'", shortName: 'x' }]), /Refusing to build/);
 });
 
 test('PostgreSQL URL wrapper keeps credentials out of client command arguments', async () => {

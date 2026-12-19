@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
+import { missingLedgerQuery, parseMigrationFile } from './lib/migration-ledger.mjs';
 
 const connectionString = process.env.BCM_STAGING_DATABASE_URL;
 if (!connectionString) {
@@ -58,15 +59,22 @@ const migrationsDir = join(process.cwd(), 'supabase', 'migrations');
 const testsDir = join(process.cwd(), 'supabase', 'tests');
 const migrations = (await readdir(migrationsDir)).filter((name) => name.endsWith('.sql')).sort();
 const smokeTests = (await readdir(testsDir)).filter((name) => name.endsWith('.sql') && !['rls_role_matrix.sql','financial_reconciliation_snapshot.sql'].includes(name)).sort();
-if (migrations.length !== 24) {
-  console.error(`Blocked: expected exactly 24 migrations in this checkpoint, found ${migrations.length}.`);
+if (migrations.length !== 28) {
+  console.error(`Blocked: expected exactly 28 migrations in this checkpoint, found ${migrations.length}.`);
   process.exit(2);
 }
-const versions = migrations.map((name) => name.slice(0, 12));
-const values = versions.map((version) => `('${version}')`).join(',');
-const missingQuery = `select coalesce(string_agg(v.version, ', ' order by v.version), '') from (values ${values}) as v(version) where not exists (select 1 from supabase_migrations.schema_migrations m where m.version=v.version);`;
+const entries = migrations.map((name) => {
+  const entry = parseMigrationFile(name);
+  if (!entry) {
+    console.error(`[STAGING] Invalid migration filename: ${name}`);
+    process.exit(2);
+  }
+  return entry;
+});
+// Matches by version (CLI) or by name (dashboard/MCP-applied migrations get a fresh timestamp version).
+const missingQuery = missingLedgerQuery(entries);
 psql(['--command', "select current_database(), current_user, current_setting('server_version');"], 'Confirm staging database identity');
-const missing = psql(['--tuples-only', '--no-align', '--command', missingQuery], 'Verify all 24 Supabase migration ledger entries', true);
+const missing = psql(['--tuples-only', '--no-align', '--command', missingQuery], 'Verify all 28 Supabase migration ledger entries', true);
 if (missing) {
   console.error(`[STAGING] Blocked: migrations are not recorded as applied: ${missing}`);
   console.error('[STAGING] Apply them to this staging project with the Supabase CLI first; this acceptance runner does not modify schema.');

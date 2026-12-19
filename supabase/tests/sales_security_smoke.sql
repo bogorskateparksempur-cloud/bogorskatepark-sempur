@@ -1,4 +1,5 @@
--- Run after migrations 001-008 in a disposable Supabase project.
+-- Run after all migrations (001-025) in a disposable Supabase project. Created for 001-008; the draft-RPC
+-- grant assertions were updated for migration 017 (legacy create_sale_draft revoked, create_sale_draft_pos granted).
 do $$
 begin
   if to_regclass('public.sales') is null or to_regclass('public.sale_lines') is null
@@ -14,7 +15,11 @@ begin
   if has_function_privilege('anon','public.finalize_paid_sale(uuid)','EXECUTE') then raise exception 'Anonymous can finalize sale'; end if;
   if has_function_privilege('anon','public.reconcile_unknown_sale_payment(uuid,text,text,text,text,text,text)','EXECUTE') then raise exception 'Anonymous can reconcile payment'; end if;
   if has_function_privilege('anon','public.create_brand_discount_approval(uuid,numeric,timestamptz,timestamptz,text,text,text)','EXECUTE') then raise exception 'Anonymous can create discount approval'; end if;
-  if not has_function_privilege('authenticated','public.create_sale_draft(uuid,text,text,jsonb,uuid)','EXECUTE') then raise exception 'Authenticated RPC grant missing'; end if;
+  -- Migration 017 closed direct access to the legacy draft RPC on purpose: clients must go through
+  -- the scoped POS wrapper, which validates the open cashier session and idempotency ownership.
+  if has_function_privilege('authenticated','public.create_sale_draft(uuid,text,text,jsonb,uuid)','EXECUTE') then raise exception 'Legacy create_sale_draft must not be directly executable by authenticated'; end if;
+  if has_function_privilege('anon','public.create_sale_draft_pos(uuid,text,text,jsonb,uuid)','EXECUTE') then raise exception 'Anonymous can create POS sale draft'; end if;
+  if not has_function_privilege('authenticated','public.create_sale_draft_pos(uuid,text,text,jsonb,uuid)','EXECUTE') then raise exception 'Authenticated POS draft RPC grant missing'; end if;
   if not exists(select 1 from pg_trigger where tgname='sale_lines_no_mutation' and not tgisinternal) then raise exception 'Sale line immutability trigger missing'; end if;
   if not exists(select 1 from pg_trigger where tgname='sale_payments_no_mutation' and not tgisinternal) then raise exception 'Payment immutability trigger missing'; end if;
   if not exists(select 1 from pg_trigger where tgname='sale_events_no_mutation' and not tgisinternal) then raise exception 'Sale event immutability trigger missing'; end if;

@@ -1,5 +1,32 @@
 # Changelog
 
+## [0.7.23] — CORE ⇄ POS synchronization audit: contract revision 26 and PostgreSQL-backed integration suite
+
+- Audited the two-application ("cloning") architecture: one Supabase database owned by Core, POS reading read models and writing only through idempotent RPCs. Classification and evidence: `docs/AUDIT_ARSITEKTUR_CLONING_BCM_2026-12-19.md`.
+- Migration 028: POS contract schema revision 26 with the read-only RPC `get_pos_operational_sales_summary` (canonical verified-tender rule, Asia/Jakarta business day, the cashier's own visibility), the capability `operational_sales_summary_rpc`, and the `brands`, `brand_contracts` and `variant_active_prices` read models declared in the contract; `server_release` is now 0.7.23. Purely additive; revision-25 clients keep working. Fixes the false "payment totals do not match" alert for owner-reconciled QRIS/transfer sales.
+- Added a PostgreSQL-backed integration suite (61 tests, `npm run test:integration`) and a reusable kit that the POS repository imports; CI job `integration` on `postgres:17`. Runs every migration, then drives both applications as the `authenticated` role: new products/prices/stock reach the terminal; a POS sale leaves one payment, one stock deduction and one balanced 85:15 journal; replay, payload binding and concurrency; stale-price terminals; a books checker proven to fail on corrupted books.
+- Fixed three stale SQL smoke assertions (mutation-checked); the staging acceptance runner now matches the migration ledger by version or name; added a test that the contract never advertises a release newer than the package.
+- Documented authority per domain and the synchronization mechanism; residual risks (`docs/RESIDUAL_RISKS_v0.7.23.md`): drafts do not reserve stock, non-cash sales are final only after owner reconciliation, Realtime is inert, POS has no returns screen.
+- No production database or Supabase project was modified. Migrations 026–028 are not applied to staging; PostgreSQL 17, hosted behaviour and device acceptance remain required.
+
+## [0.7.22] — Internal access boundary and POS payment evidence Storage policy
+
+- Corrected BCM product boundary: internal BCM staff only; Brand owners have no login or access.
+- Clarified `brand_owners` as internal Brand contact/master data and `user_profiles.role=owner` as the internal BCM organization role.
+- Promoted POS payment-evidence Storage access into Core migration 027. Cashiers with `sales.operate` can upload/read evidence only for their own sale and organization.
+- The new Storage policy does not grant payment verification, sale finalization, journal, settlement, update or delete authority.
+- Added read-only SQL smoke coverage; migration inventory is 27 ordered migrations and 25 SQL smoke files.
+- No production database was modified. Real PostgreSQL/Supabase replay, dependency-backed build, live RLS and device acceptance remain required.
+
+## [0.7.18] — migration-chain consistency repair
+
+- Promoted the existing SECURITY DEFINER trigger-function privilege hygiene migration into the ordered migration chain as `20261215161930_bcm_security_revoke_public_execute_on_trigger_functions.sql`.
+- Updated migration inventory verification, staging acceptance guards, and source tests from 24 to 26 ordered migrations.
+- Migration 025 is privilege hygiene only; migration 026 advances the POS integration schema floor to revision 25 for the new single-store invariant.
+- Added migration 026: a preflight that fails without mutating rows if multiple active outlets already exist, followed by a unique partial index enforcing at most one active outlet per organization.
+- Advanced the POS handshake floor to schema revision 25 and added the mandatory `single_active_store_per_organization` capability; the 85:15 contract remains unchanged.
+- No production database was modified; PostgreSQL replay and staging acceptance remain external gates.
+
 ## [0.7.18]
 - Added brand contract management (draft, activate, terminate); previously no brand could become sellable without manual SQL.
 - Each Finance/Returns menu item now focuses its own section.
@@ -78,7 +105,7 @@ The application now bounds session bootstrap, login, and role verification; dist
 
 ### Previous checkpoint — v0.7.14 (POS integration and clone compatibility)
 
-BCM now publishes an authenticated `bcm.pos` v1 contract handshake. A separately built cashier client must connect to the same Supabase project/database, verify schema revision 24 and the 85:15 rule, then use the shared typed RPC boundary rather than writing financial or stock tables directly. Migration 023 extends cross-table provider-reference protection to updates. Migration 024 binds draft idempotency to the normalized SKU/quantity/discount payload and permits safe exact replay. The frontend no longer calls journal posting a second time after `finalize_paid_sale`, because that RPC already posts stock and the balanced journal atomically. IndexedDB queue v3 migrates existing drafts without clearing them, validates records, rejects payload overwrites, broadcasts changes between same-origin tabs, auto-syncs on startup/reconnection, and exports/imports local draft backups. See `docs/BCM_POS_INTEGRATION_CONTRACT_v1.md` and `docs/PHASE_STATUS_v0.7.14.md`. Live PostgreSQL/RLS/concurrency, backup/restore, browser/device acceptance and dependency-based build remain open.
+BCM now publishes an authenticated `bcm.pos` v1 contract handshake. A separately built cashier client must connect to the same Supabase project/database, verify schema revision 25 and the 85:15 rule, then use the shared typed RPC boundary rather than writing financial or stock tables directly. Migration 023 extends cross-table provider-reference protection to updates. Migration 024 binds draft idempotency to the normalized SKU/quantity/discount payload and permits safe exact replay. The frontend no longer calls journal posting a second time after `finalize_paid_sale`, because that RPC already posts stock and the balanced journal atomically. IndexedDB queue v3 migrates existing drafts without clearing them, validates records, rejects payload overwrites, broadcasts changes between same-origin tabs, auto-syncs on startup/reconnection, and exports/imports local draft backups. See `docs/BCM_POS_INTEGRATION_CONTRACT_v1.md` and `docs/PHASE_STATUS_v0.7.14.md`. Live PostgreSQL/RLS/concurrency, backup/restore, browser/device acceptance and dependency-based build remain open.
 
 ### Historical checkpoint — v0.7.13 (Phase 8 continuation)
 
@@ -110,3 +137,34 @@ The IndexedDB queue now uses a session guard store and shared read/write transac
 
 ### Latest checkpoint — v0.7.16 (backend health diagnostics and Free recovery)
 The authenticated workspace now performs a bounded, read-only Supabase reachability check, shows distinct offline/backend/access states, and rechecks after network recovery, tab visibility return, or explicit user action. It recognizes common paused-project (HTTP 540) and usage/billing (HTTP 402) signals when those fields are exposed by the response. It does not run periodic keep-alive requests and does not bypass authentication or RLS. See `docs/SUPABASE_FREE_RECOVERY_RUNBOOK.md`. Automated recovery of a paused Supabase project is not possible from the browser; an authorized operator must resume it in the Supabase Dashboard.
+
+## [0.7.19] — Shared report consistency
+- Standardized management dashboard daily and trend periods to Asia/Jakarta calendar boundaries, matching the standalone POS daily report.
+- Management dashboard sales metrics now include only finalized `paid` sales with `payment_state='paid'`, matching the POS operational summary's paid-sale definition.
+- Replaced fixed 1,000/5,000-row dashboard limits with paginated reads for sales and settlement totals so dashboard figures are not silently truncated by those client-side limits.
+- Removed the duplicate embedded POS cashier route from Management navigation. Management Penjualan no longer renders cashier shift, offline queue, checkout, or payment-entry controls for management roles; owner-controlled payment reconciliation remains.
+- Added a documented dual-application consistency contract. POS and Management continue reading the same canonical BCM Core data; no duplicate sales or inventory store was introduced.
+- Added automated tests for Jakarta date boundaries and dashboard pagination/report filters.
+- Staging/runtime RLS, live synchronization, and full production build still require environment-backed acceptance.
+- Management dashboard now scopes daily sales, trend sales, and stock KPI to the single active outlet; it fails closed unless exactly one active outlet is visible, matching the POS outlet scope.
+
+
+## [0.7.20] — Brand, SKU, and consignment visibility
+
+- Added dashboard Brand performance ranked by paid units, with item sales value.
+- Added best-selling SKU/product ranking using immutable sale-line snapshots.
+- Added near-expiry consignment lots with Brand, SKU, remaining quantity, expiry date, and alert level.
+- Kept all metrics read-only and sourced from BCM Core/Supabase; no new write path or duplicate database.
+- Brand/SKU dashboard figures are gross paid-sale line metrics; customer returns/refunds are not netted in this dashboard summary and remain separately traceable in the returns workflow.
+- Verification: 137 Core source tests passed; offline proxy typecheck passed; 26-migration inventory passed; static SQL audit reported 0 errors and 0 warnings.
+- Real dependency-backed build and PostgreSQL/Supabase staging acceptance remain unverified.
+
+
+## [0.7.21] — Net Brand/SKU and sales trend after completed returns
+
+- Dashboard Brand and SKU units/value now deduct customer return lines only after the return reaches `refunded` or `exchanged`; requested, pending-payout, and rejected returns do not reduce realized sales.
+- Sales trend buckets now subtract completed refunds per originating sale and correctly aggregate multiple sales within the same Jakarta calendar bucket.
+- SKU aggregation key now includes Brand identity to prevent same-SKU labels from different Brands being merged.
+- Updated dashboard labels to distinguish net-of-completed-return metrics from gross paid sales.
+- Added regression assertions for completed-return status filtering and return-line reversal.
+- Verification: 137 Core source tests passed; offline proxy typecheck passed; static SQL audit 0 errors/0 warnings; 26 migrations and 24 SQL smoke tests verified. Real dependency-backed build and PostgreSQL/Supabase staging acceptance remain unverified.

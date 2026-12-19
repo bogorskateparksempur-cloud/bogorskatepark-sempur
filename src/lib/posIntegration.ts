@@ -7,7 +7,7 @@
 
 export const BCM_POS_CONTRACT_ID = 'bcm.pos' as const;
 export const BCM_POS_CONTRACT_VERSION = 1 as const;
-export const BCM_POS_MIN_SCHEMA_REVISION = 24 as const;
+export const BCM_POS_MIN_SCHEMA_REVISION = 25 as const;
 
 export type PosTender = 'cash' | 'edc' | 'qris' | 'bank_transfer' | 'e_wallet' | 'virtual_account';
 export type PosPaymentStatus = 'pending' | 'authorized' | 'paid' | 'failed' | 'expired' | 'unknown';
@@ -219,6 +219,7 @@ export async function getPosIntegrationContract(client: RpcClient): Promise<PosC
     throw new PosIntegrationError('Kebijakan retry backend tidak kompatibel dengan keamanan transaksi BCM.', { code: 'BCM_INVALID_CONTRACT' });
   }
   const requiredCapabilities = [
+    'single_active_store_per_organization',
     'cashier_session_scoping',
     'sale_draft_idempotency_payload_binding',
     'payment_idempotency_payload_binding',

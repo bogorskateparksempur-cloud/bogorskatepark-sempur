@@ -8,11 +8,17 @@ const migrations = (await readdir(migrationsDir)).filter((name) => name.endsWith
 const tests = (await readdir(testsDir)).filter((name) => name.endsWith('.sql')).sort();
 const errors = [];
 
-if (migrations.length !== 24) errors.push(`Expected 24 migrations, found ${migrations.length}`);
+if (migrations.length !== 28) errors.push(`Expected 28 migrations, found ${migrations.length}`);
+const expectedPrefixes = [
+  ...Array.from({ length: 24 }, (_, i) => `202612140${String(i + 1).padStart(3, '0')}_`),
+  '20261215161930_',
+  '20261215162000_',
+  '20261216100000_',
+  '20261217090000_',
+];
 for (let i = 0; i < migrations.length; i += 1) {
-  const expected = String(i + 1).padStart(3, '0');
-  if (!migrations[i].startsWith(`202612140${expected}_`)) {
-    errors.push(`Migration sequence gap/order error at ${migrations[i]} (expected sequence ${expected})`);
+  if (!migrations[i].startsWith(expectedPrefixes[i] || '\\0')) {
+    errors.push(`Migration sequence gap/order error at ${migrations[i]} (expected ${expectedPrefixes[i] || 'no additional migration'})`);
   }
   const sql = await readFile(join(migrationsDir, migrations[i]), 'utf8');
   const dollarTags = [...sql.matchAll(/\$[A-Za-z_][A-Za-z_0-9]*\$|\$\$/g)].map((m) => m[0]);
@@ -37,6 +43,9 @@ const requiredTests = [
   'phase8_provider_reference_update_guard_smoke.sql',
   'pos_integration_contract_smoke.sql',
   'phase8_pos_draft_payload_binding_smoke.sql',
+  'single_active_store_security_smoke.sql',
+  'pos_payment_evidence_access_smoke.sql',
+  'pos_operational_sales_summary_smoke.sql',
 ];
 for (const name of requiredTests) {
   if (!tests.includes(name)) errors.push(`Required SQL smoke test missing: ${name}`);

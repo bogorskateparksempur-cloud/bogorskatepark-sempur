@@ -36,10 +36,9 @@ test('dashboard does not describe the implemented POS as a future phase', () => 
 });
 
 test('dashboard never presents a silently truncated headline total as complete', () => {
-  assert.match(app, /const DASHBOARD_ROW_LIMIT = 1000;/);
-  assert.doesNotMatch(app, /\.limit\(1000\)/);
-  assert.match(app, /const rowsTruncated=/);
-  assert.match(app, /rowsTruncated\?'Peringatan: kueri mencapai batas 1\.000 baris/);
+  assert.match(app, /fetchAllPages<any>\(supabase\.from\('sales'/);
+  assert.doesNotMatch(app, /DASHBOARD_ROW_LIMIT|\.limit\(5000\)/);
+  assert.match(app, /seluruh halaman data paid dimuat/);
 });
 
 test('required runtime tooling stays declared', () => {

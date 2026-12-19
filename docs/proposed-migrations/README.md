@@ -1,25 +1,23 @@
 # Proposed migrations — NOT part of the migration chain
 
-These SQL files are **drafts written during the v0.7.17 forensic audit**. They are deliberately kept
+These remaining SQL files are **drafts written during the v0.7.17 forensic audit**. They are deliberately kept
 outside `supabase/migrations/` because no PostgreSQL engine was available to replay or execute them.
-Shipping unexecuted SQL into the money-critical path (checkout, ledger) would trade a small known risk
-for an unknown one. Each draft is labelled **UNVERIFIED**.
+P2 (trigger-function privilege hygiene) has since been promoted as migration 025 and is archived under
+`docs/promoted-migrations/`; do not apply that archived draft separately. P1 and P3 remain **UNVERIFIED**.
 
 | ID | Finding | Severity | Touches money path? | Draft |
 |----|---------|----------|---------------------|-------|
 | P1 | `finalize_paid_sale` iterates lines without `ORDER BY` while taking per-SKU advisory locks → two concurrent checkouts with the same SKUs in opposite order can deadlock (40P01). Fail-safe (one transaction aborts) but a paid sale needs a retry. | LOW–MEDIUM | Yes (function body identical except `ORDER BY variant_id, id`; enforced by test) | `P1_finalize_paid_sale_deterministic_lock_order.sql` |
-| P2 | Four SECURITY DEFINER **trigger** functions lack an explicit REVOKE (not callable via RPC; hygiene/advisor noise only). | INFO | No, but touches the `auth.users` sign-up trigger — verify sign-up on staging first | `P2_trigger_function_privilege_hygiene.sql` |
+| P2 | Four SECURITY DEFINER trigger functions lack explicit REVOKE. | PROMOTED in migration 025 | No; verify sign-up/session trigger behavior on staging | `docs/promoted-migrations/P2_trigger_function_privilege_hygiene.PROMOTED.sql` |
 | P3 | `accounting_profit_loss` has no period dimension, so P&L cannot be filtered by month. Additive view only. | MEDIUM (functional gap) | No (new view, no existing object changed) | `P3_accounting_profit_loss_by_period.sql` |
 
 ## How to promote a proposal
 
-1. Replay migrations 001–024 on a **disposable** PostgreSQL/Supabase project (`npm run db:replay:local`), then run
+1. Replay migrations 001–026 on a **disposable** PostgreSQL/Supabase project (`npm run db:replay:local`), then run
    the full SQL smoke suite (`npm run test:staging`) to establish a green baseline.
-2. Apply the draft as `supabase/migrations/202612140025_<name>.sql` on that disposable database.
-3. Update every place that hard-codes "24 migrations": `scripts/verify-migration-bundle.mjs`,
-   `scripts/run-staging-acceptance.mjs`, and the tests `phase7-pos.test.mjs`, `staging-runner.test.mjs`,
-   `staging-qa-tooling.test.mjs`, `phase0-4-final-audit.test.mjs`. Decide deliberately whether the POS contract
-   `schema_revision` should advance (it currently requires 24; `docs/BCM_POS_INTEGRATION_CONTRACT_v1.md`).
+2. For remaining proposals, allocate the next ordered migration number after review and staging replay on that disposable database.
+3. Keep the 26-migration inventory, staging runner and source tests in sync when a proposal is promoted.
+   The POS contract currently requires schema revision 25.
 4. Re-run the full gate: `npm test`, `npm run verify:migrations`, `npm run audit:sql`, the RLS matrix,
    the concurrency harnesses, and the reconciliation read-only report. Take a backup before touching any shared database.
 

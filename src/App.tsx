@@ -11,13 +11,13 @@ import {
 import { isSupabaseConfigured, supabase } from './lib/supabase';
 import { formatDate, formatIDR } from './lib/format';
 import { APP_VERSION } from './lib/version';
+import { jakartaDayRange, jakartaPeriodRange, jakartaDateKey } from './lib/jakartaDateRange.mjs';
 import { InventoryWorkspace, ReceivingWorkspace, StocktakeWorkspace } from './features/inventory/InventoryWorkspaces';
 import { SalesWorkspace } from './features/sales/SalesWorkspace';
 import { ReturnsAndAdjustmentsWorkspace } from './features/sales/ReturnsAndAdjustmentsWorkspace';
 import { FinanceWorkspace } from './features/finance/FinanceWorkspace';
 import { ReportsWorkspace, SettingsWorkspace } from './features/admin/ReportsSettingsWorkspaces';
 import { HRWorkspace } from './features/hr/HRWorkspace';
-import { POSWorkspace } from './features/pos/POSWorkspace';
 import { BrandContractsModal } from './features/master/BrandContracts';
 
 type NavItem = { label: string; icon: typeof LayoutDashboard; group: string };
@@ -31,7 +31,6 @@ const navItems: NavItem[] = [
   { label: 'Penerimaan Barang', icon: Boxes, group: 'PERSEDIAAN' },
   { label: 'Persediaan', icon: Store, group: 'PERSEDIAAN' },
   { label: 'Stock Opname', icon: ClipboardCheck, group: 'PERSEDIAAN' },
-  { label: 'POS Kasir', icon: CreditCard, group: 'TRANSAKSI' },
   { label: 'Penjualan', icon: FileBarChart, group: 'TRANSAKSI' },
   { label: 'Retur & Refund', icon: RefreshCw, group: 'TRANSAKSI' },
   { label: 'Koreksi Biaya Provider', icon: Wallet, group: 'KEUANGAN' },
@@ -44,7 +43,7 @@ const navItems: NavItem[] = [
 ];
 
 const AUTH_REQUEST_TIMEOUT_MS = 12_000;
-const DASHBOARD_ROW_LIMIT = 1000;
+async function fetchAllPages<T>(query:any,pageSize=500):Promise<T[]>{const rows:T[]=[];for(let offset=0;;offset+=pageSize){const {data,error}=await query.range(offset,offset+pageSize-1);if(error)throw error;const page=(data||[]) as T[];rows.push(...page);if(page.length<pageSize)break;}return rows;}
 
 function withTimeout<T>(request: PromiseLike<T>, timeoutMs: number, operation: string): Promise<T> {
   return new Promise<T>((resolve, reject) => {
@@ -170,7 +169,7 @@ function ConnectionHealth({ session }: { session: Session }) {
 }
 
 function AppShell({ session, role }: { session: Session; role: 'owner'|'admin'|'supervisor'|'cashier'|'staff' }) {
-  const [requestedView, setActive] = useState(role==='cashier'?'POS Kasir':'Ringkasan');
+  const [requestedView, setActive] = useState(role==='cashier'?'Retur & Refund':'Ringkasan');
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
@@ -179,7 +178,7 @@ function AppShell({ session, role }: { session: Session; role: 'owner'|'admin'|'
   const [alertsError,setAlertsError] = useState('');
   const [alerts,setAlerts] = useState<AlertLabel[]>([]);
   const [scheduledNotifications,setScheduledNotifications] = useState<ScheduledNotification[]>([]);
-  const visibleNav = useMemo(() => role==='cashier' ? navItems.filter(n=>['POS Kasir','Retur & Refund'].includes(n.label)) : role==='staff' ? navItems.filter(n=>n.label==='Ringkasan') : role==='supervisor' ? navItems.filter(n=>!['Pengaturan','POS Kasir','Koreksi Biaya Provider'].includes(n.label)) : role==='admin' ? navItems.filter(n=>!['Pengaturan'].includes(n.label)) : navItems, [role]);
+  const visibleNav = useMemo(() => role==='cashier' ? navItems.filter(n=>n.label==='Retur & Refund') : role==='staff' ? navItems.filter(n=>n.label==='Ringkasan') : role==='supervisor' ? navItems.filter(n=>!['Pengaturan','Koreksi Biaya Provider'].includes(n.label)) : role==='admin' ? navItems.filter(n=>!['Pengaturan'].includes(n.label)) : navItems, [role]);
   const grouped = useMemo(() => [...new Set(visibleNav.map(n=>n.group))], [visibleNav]);
   // A view outside the role's navigation (e.g. a dashboard shortcut) must never render;
   // the database still enforces RLS, this keeps the UI from presenting screens that cannot work.
@@ -236,7 +235,7 @@ function AppShell({ session, role }: { session: Session; role: 'owner'|'admin'|'
       <ConnectionHealth session={session}/>
       <header className="topbar"><div className="topbar-left"><button className="icon-button mobile-menu" onClick={()=>setSidebarOpen(true)} aria-label="Buka navigasi"><Menu size={20}/></button><div className="breadcrumb">Workspace <span>/</span> <strong>{active}</strong></div></div><div className="topbar-actions"><div className="today-chip"><CalendarDays size={15}/>{formatDate(new Date())}</div><div className="notification-wrap"><button className="icon-button notification-button" aria-label="Notifikasi masa titipan" aria-expanded={alertsOpen} onClick={toggleAlerts}><Bell size={18}/>{(alerts.length>0||scheduledNotifications.some(n=>!n.read_at))&&<i/>}</button>{alertsOpen&&<section className="notification-panel" aria-label="Peringatan masa titipan"><div className="notification-panel-head"><div><strong>Peringatan operasional</strong><small>Masa titipan · data langsung</small></div><button className="notification-refresh" onClick={()=>{setAlerts([]);void loadAlerts();}} disabled={alertsLoading} aria-label="Muat ulang peringatan"><RefreshCw size={14}/></button></div>{alertsLoading?<p className="notification-state">Memuat peringatan…</p>:alertsError?<p className="notification-state notification-error">{alertsError}</p>:alerts.length===0?<p className="notification-state">Tidak ada lot H-7, H-3, atau melewati jatuh tempo saat ini.</p>:<div className="notification-list">{alerts.map(a=><button key={a.lot_id} className="notification-item" onClick={()=>{setActive('Persediaan');setAlertsOpen(false);}}><span className={a.alert_level==='expired'?'notification-level expired':'notification-level'}>{a.alert_level}</span><span><strong>{a.sku} · {a.variant_name}</strong><small>{a.outlet_name} · sisa {a.remaining_qty} · jatuh tempo {formatDate(new Date(a.expires_at))}</small></span></button>)}</div>}{scheduledNotifications.length>0&&<div className="notification-list"><div className="notification-panel-head"><strong>Notifikasi terjadwal</strong><small>{scheduledNotifications.filter(n=>!n.read_at).length} belum dibaca</small></div>{scheduledNotifications.map(n=><button key={n.id} className="notification-item" onClick={()=>void markNotificationRead(n.id)}><span className="notification-level">{n.read_at?'DIBACA':'BARU'}</span><span><strong>{n.title}</strong><small>{n.body}</small></span></button>)}</div>}<button className="notification-footer" onClick={()=>{setActive('Persediaan');setAlertsOpen(false);}}>Buka persediaan</button></section>}</div><div className="profile-wrap"><button className="profile-button" onClick={()=>setProfileOpen(v=>!v)}><span className="avatar">{(session.user.email?.[0]||'O').toUpperCase()}</span><span className="profile-text"><strong>{role==='owner'?'Owner':role==='admin'?'Admin':role==='supervisor'?'Supervisor':role==='staff'?'Staff':'Kasir'}</strong><small>{session.user.email}</small></span><ChevronDown size={15}/></button>{profileOpen&&<div className="profile-menu"><div className="profile-menu-head"><strong>{session.user.email}</strong><small>{role} account</small></div><button onClick={signOut} disabled={signingOut}><LogOut size={15}/>{signingOut?'Keluar…':'Keluar dari akun'}</button></div>}</div></div></header>
       <div className="page-content">
-        {active==='SDM & Payroll' ? <HRWorkspace role={role}/> : active==='Ringkasan' ? <Dashboard onNavigate={setActive} allowed={allowedViews}/> : active==='Brand & Pemilik' ? <BrandManagement/> : active==='Produk & SKU' ? <ProductManagement/> : active==='Penerimaan Barang' ? <ReceivingWorkspace/> : active==='Persediaan' ? <InventoryWorkspace/> : active==='Stock Opname' ? <StocktakeWorkspace/> : active==='POS Kasir' ? <POSWorkspace/> : active==='Penjualan' ? <SalesWorkspace role={role==='staff'?'cashier':role}/> : active==='Retur & Refund' ? <ReturnsAndAdjustmentsWorkspace role={role==='staff'?'cashier':role} focus="returns"/> : active==='Koreksi Biaya Provider' ? <ReturnsAndAdjustmentsWorkspace role={role==='staff'?'cashier':role} focus="provider-fees"/> : ['Pembayaran','Settlement Brand','Pengeluaran'].includes(active) ? <FinanceWorkspace focus={active==='Pengeluaran'?'expenses':active==='Settlement Brand'?'settlement':'payments'}/> : active==='Laporan' ? <ReportsWorkspace/> : active==='Pengaturan' ? <SettingsWorkspace/> : <ModulePlaceholder title={active}/>}
+        {active==='SDM & Payroll' ? <HRWorkspace role={role}/> : active==='Ringkasan' ? <Dashboard onNavigate={setActive} allowed={allowedViews}/> : active==='Brand & Pemilik' ? <BrandManagement/> : active==='Produk & SKU' ? <ProductManagement/> : active==='Penerimaan Barang' ? <ReceivingWorkspace/> : active==='Persediaan' ? <InventoryWorkspace/> : active==='Stock Opname' ? <StocktakeWorkspace/> : active==='Penjualan' ? <SalesWorkspace role={role==='staff'?'cashier':role}/> : active==='Retur & Refund' ? <ReturnsAndAdjustmentsWorkspace role={role==='staff'?'cashier':role} focus="returns"/> : active==='Koreksi Biaya Provider' ? <ReturnsAndAdjustmentsWorkspace role={role==='staff'?'cashier':role} focus="provider-fees"/> : ['Pembayaran','Settlement Brand','Pengeluaran'].includes(active) ? <FinanceWorkspace focus={active==='Pengeluaran'?'expenses':active==='Settlement Brand'?'settlement':'payments'}/> : active==='Laporan' ? <ReportsWorkspace/> : active==='Pengaturan' ? <SettingsWorkspace/> : <ModulePlaceholder title={active}/>}
         <footer className="page-footer"><span>BOGOR COLLECTIVE MARKET</span><span>Development build · v{APP_VERSION} · gerbang acceptance produksi belum selesai</span></footer>
       </div>
     </main>
@@ -251,7 +250,10 @@ function Dashboard({ onNavigate, allowed }: { onNavigate: (v:string)=>void; allo
   const [trend,setTrend]=useState<{label:string;value:number}[]>([]);
   const [trendTotal,setTrendTotal]=useState(0);
   const [trendTruncated,setTrendTruncated]=useState(false);
-  const range=useMemo(()=>{const now=new Date();const start=new Date(now);if(period==='week')start.setDate(start.getDate()-6);else if(period==='year')start.setMonth(0,1);else start.setDate(1);start.setHours(0,0,0,0);return{start:start.toISOString(),end:new Date(now.getTime()+1000).toISOString(),startDate:start}},[period]);
+  const [brandPerformance,setBrandPerformance]=useState<{name:string;units:number;sales:number}[]>([]);
+  const [skuPerformance,setSkuPerformance]=useState<{sku:string;product:string;brand:string;units:number;sales:number}[]>([]);
+  const [expiryRows,setExpiryRows]=useState<{brand:string;sku:string;remaining:number;expiresAt:string;level:string}[]>([]);
+  const range=useMemo(()=>jakartaPeriodRange(period as 'week'|'month'|'year'),[period]);
   useEffect(()=>{
     let active=true;
     async function loadDashboard(){
@@ -260,24 +262,71 @@ function Dashboard({ onNavigate, allowed }: { onNavigate: (v:string)=>void; allo
       try{
         const org=await supabase.from('organizations').select('id').eq('slug','bogor-collective-market').single();
         if(org.error||!org.data?.id)throw org.error||new Error('Organisasi BCM tidak ditemukan.');
-        const todayStart=new Date();todayStart.setHours(0,0,0,0);
-        const [todaySales,settlements,stock,periodSales]=await Promise.all([
-          supabase.from('sales').select('amount_due,store_share').eq('organization_id',org.data.id).eq('status','paid').gte('paid_at',todayStart.toISOString()).limit(DASHBOARD_ROW_LIMIT),
-          supabase.from('brand_settlements').select('total_due').eq('organization_id',org.data.id).in('status',['prepared','approved']).limit(DASHBOARD_ROW_LIMIT),
-          supabase.from('inventory_balances').select('variant_id',{count:'exact',head:true}).eq('organization_id',org.data.id).gt('available_qty',0),
-          supabase.from('sales').select('paid_at,amount_due').eq('organization_id',org.data.id).eq('status','paid').gte('paid_at',range.start).lt('paid_at',range.end).order('paid_at',{ascending:true}).limit(5000),
+        const activeOutletRes=await supabase.from('outlets').select('id').eq('organization_id',org.data.id).eq('is_active',true);
+        if(activeOutletRes.error)throw activeOutletRes.error;
+        if(!activeOutletRes.data||activeOutletRes.data.length!==1)throw new Error('BCM harus memiliki tepat satu toko aktif. Dashboard dihentikan agar laporan tidak berbeda dari POS.');
+        const activeOutletId=activeOutletRes.data[0].id;
+        const todayRange=jakartaDayRange();
+        const [todaySales,settlements,stock,periodSales,expiryAlerts,brandRows,variantRows]=await Promise.all([
+          fetchAllPages<any>(supabase.from('sales').select('amount_due,store_share').eq('organization_id',org.data.id).eq('outlet_id',activeOutletId).eq('status','paid').eq('payment_state','paid').gte('paid_at',todayRange.start).lt('paid_at',todayRange.end).order('paid_at',{ascending:true})),
+          fetchAllPages<any>(supabase.from('brand_settlements').select('total_due').eq('organization_id',org.data.id).in('status',['prepared','approved']).order('created_at',{ascending:true})),
+          supabase.from('inventory_balances').select('variant_id',{count:'exact',head:true}).eq('organization_id',org.data.id).eq('outlet_id',activeOutletId).gt('available_qty',0),
+          fetchAllPages<any>(supabase.from('sales').select('id,paid_at,amount_due').eq('organization_id',org.data.id).eq('outlet_id',activeOutletId).eq('status','paid').eq('payment_state','paid').gte('paid_at',range.start).lt('paid_at',range.end).order('paid_at',{ascending:true})),
+          fetchAllPages<any>(supabase.from('consignment_expiry_alerts').select('variant_id,remaining_qty,expires_at,alert_level').eq('organization_id',org.data.id).eq('outlet_id',activeOutletId).order('expires_at',{ascending:true})),
+          fetchAllPages<any>(supabase.from('brands').select('id,name').eq('organization_id',org.data.id).order('name')),
+          fetchAllPages<any>(supabase.from('product_variants').select('id,brand_id,sku,variant_name').eq('organization_id',org.data.id)),
         ]);
-        const failure=todaySales.error||settlements.error||stock.error||periodSales.error;if(failure)throw failure;
-        const rowsTruncated=(todaySales.data||[]).length>=DASHBOARD_ROW_LIMIT||(settlements.data||[]).length>=DASHBOARD_ROW_LIMIT;
-        const totalSales=(todaySales.data||[]).reduce((n,x)=>n+Number(x.amount_due||0),0);
-        const totalStore=(todaySales.data||[]).reduce((n,x)=>n+Number(x.store_share||0),0);
-        const totalBrand=(settlements.data||[]).reduce((n,x)=>n+Number(x.total_due||0),0);
+        if(stock.error)throw stock.error;
+        const totalSales=todaySales.reduce((n,x)=>n+Number(x.amount_due||0),0);
+        const totalStore=todaySales.reduce((n,x)=>n+Number(x.store_share||0),0);
+        const totalBrand=settlements.reduce((n,x)=>n+Number(x.total_due||0),0);
         const grouped=new Map<string,number>();
-        for(const row of periodSales.data||[]){if(!row.paid_at)continue;const d=new Date(row.paid_at);const key=period==='year'?`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`:`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;grouped.set(key,(grouped.get(key)||0)+Number(row.amount_due||0));}
-        const labels=period==='year'?Array.from({length:12},(_,i)=>{const d=new Date();d.setMonth(0,i+1);return`${d.getFullYear()}-${String(i+1).padStart(2,'0')}`}):Array.from({length:period==='week'?7:Math.min(31,new Date().getDate())},(_,i)=>{const d=new Date(range.startDate);d.setDate(d.getDate()+i);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`});
+        const saleIds=periodSales.map((row:any)=>row.id).filter(Boolean);
+        const saleLineRows:any[]=[];
+        for(let i=0;i<saleIds.length;i+=100){
+          const chunk=saleIds.slice(i,i+100);
+          const linePage=await fetchAllPages<any>(supabase.from('sale_lines').select('id,sale_id,brand_id,sku_snapshot,product_snapshot,quantity,customer_line_amount').eq('organization_id',org.data.id).in('sale_id',chunk));
+          saleLineRows.push(...linePage);
+        }
+        // Only completed refunds/exchanges reverse sales performance. Requested or approved-but-unpaid
+        // returns must not reduce realized revenue before the refund payout is actually posted.
+        const completedReturns=saleIds.length?await fetchAllPages<any>(supabase.from('customer_returns').select('id,sale_id,status').eq('organization_id',org.data.id).in('sale_id',saleIds).in('status',['refunded','exchanged'])):[];
+        const returnIds=completedReturns.map((r:any)=>r.id);
+        const returnLineRows:any[]=[];
+        for(let i=0;i<returnIds.length;i+=100){
+          const chunk=returnIds.slice(i,i+100);
+          const page=await fetchAllPages<any>(supabase.from('customer_return_lines').select('return_id,sale_line_id,quantity,refund_line_amount').eq('organization_id',org.data.id).in('return_id',chunk));
+          returnLineRows.push(...page);
+        }
+        const reversedByLine=new Map<string,{units:number;amount:number}>();
+        const returnById=new Map<string,any>(completedReturns.map((r:any)=>[r.id,r]));
+        for(const retLine of returnLineRows){
+          if(!returnById.has(retLine.return_id))continue;
+          const prior=reversedByLine.get(retLine.sale_line_id)||{units:0,amount:0};
+          prior.units+=Number(retLine.quantity||0);prior.amount+=Number(retLine.refund_line_amount||0);
+          reversedByLine.set(retLine.sale_line_id,prior);
+        }
+        const brandNames=new Map<string,string>((brandRows||[]).map((b:any)=>[b.id,b.name]));
+        const brandTotals=new Map<string,{name:string;units:number;sales:number}>();
+        const skuTotals=new Map<string,{sku:string;product:string;brand:string;units:number;sales:number}>();
+        for(const line of saleLineRows){
+          const brand=brandNames.get(line.brand_id)||'Brand tidak ditemukan';
+          const qty=Number(line.quantity||0),amount=Number(line.customer_line_amount||0);
+          const reversed=reversedByLine.get(line.id)||{units:0,amount:0};
+          const netQty=Math.max(0,qty-reversed.units),netAmount=Math.max(0,amount-reversed.amount);
+          const bt=brandTotals.get(line.brand_id)||{name:brand,units:0,sales:0};bt.units+=netQty;bt.sales+=netAmount;brandTotals.set(line.brand_id,bt);
+          const key=`${line.brand_id}:${String(line.sku_snapshot||'')||String(line.product_snapshot||'')}`;
+          const st=skuTotals.get(key)||{sku:String(line.sku_snapshot||'—'),product:String(line.product_snapshot||'Produk'),brand,units:0,sales:0};st.units+=netQty;st.sales+=netAmount;skuTotals.set(key,st);
+        }
+        const refundedBySale=new Map<string,number>();
+        for(const retLine of returnLineRows){const ret=returnById.get(retLine.return_id);if(ret)refundedBySale.set(ret.sale_id,(refundedBySale.get(ret.sale_id)||0)+Number(retLine.refund_line_amount||0));}
+        for(const row of periodSales){const key=jakartaDateKey(row.paid_at);const bucket=period==='year'?key.slice(0,7):key;grouped.set(bucket,(grouped.get(bucket)||0)+Math.max(0,Number(row.amount_due||0)-(refundedBySale.get(row.id)||0)));}
+        const variantMap=new Map<string,any>((variantRows||[]).map((v:any)=>[v.id,v]));
+        const expiryReport=(expiryAlerts||[]).map((a:any)=>{const v=variantMap.get(a.variant_id);return {brand:brandNames.get(v?.brand_id)||'Brand tidak ditemukan',sku:v?.sku||'—',remaining:Number(a.remaining_qty||0),expiresAt:a.expires_at,level:a.alert_level};});
+        const jakartaToday=jakartaDateKey(new Date());const currentYear=Number(jakartaToday.slice(0,4));const currentDay=Number(jakartaToday.slice(8,10));const labels=period==='year'?Array.from({length:12},(_,i)=>`${currentYear}-${String(i+1).padStart(2,'0')}`):Array.from({length:period==='week'?7:currentDay},(_,i)=>{const d=new Date(`${range.startDate}T00:00:00+07:00`);d.setUTCDate(d.getUTCDate()+i);return jakartaDateKey(d)});
         const points=labels.map(key=>({label:period==='year'?key.slice(5):key.slice(8),value:grouped.get(key)||0}));
-        if(active){setDashboardStats({sales:formatIDR(totalSales),store:formatIDR(totalStore),brand:formatIDR(totalBrand),stock:(stock.count??0).toLocaleString('id-ID')});setTrend(points);setTrendTotal(points.reduce((n,p)=>n+p.value,0));setTrendTruncated((periodSales.data||[]).length===5000);setDashboardStatus(rowsTruncated?'Peringatan: kueri mencapai batas 1.000 baris, sehingga penjualan hari ini atau kewajiban brand bisa tidak lengkap. Gunakan modul Laporan atau Keuangan untuk angka resmi.':'Terhubung · metrik dihitung dari data paid dan saldo database yang dapat diakses.');}
-      }catch(e){if(active){setDashboardStatus(e instanceof Error?e.message:'Data dashboard belum dapat dimuat.');setTrend([]);}}
+        if(active){setDashboardStats({sales:formatIDR(totalSales),store:formatIDR(totalStore),brand:formatIDR(totalBrand),stock:(stock.count??0).toLocaleString('id-ID')});setTrend(points);setTrendTotal(points.reduce((n,p)=>n+p.value,0));setTrendTruncated(false);setBrandPerformance([...brandTotals.values()].sort((a,b)=>b.units-a.units).slice(0,5));setSkuPerformance([...skuTotals.values()].sort((a,b)=>b.units-a.units).slice(0,5));setExpiryRows(expiryReport);setDashboardStatus('Terhubung · seluruh halaman data paid dimuat dari ledger BCM Core dengan batas hari Asia/Jakarta.');}
+      }catch(e){if(active){setDashboardStatus(e instanceof Error?e.message:'Data dashboard belum dapat dimuat.');setTrend([]);setBrandPerformance([]);setSkuPerformance([]);setExpiryRows([]);}}
       finally{if(active)setDashboardLoading(false);}
     }
     void loadDashboard();return()=>{active=false};
@@ -290,9 +339,20 @@ function Dashboard({ onNavigate, allowed }: { onNavigate: (v:string)=>void; allo
     <section className="stats-grid">{stats.map((s)=>{const Icon=s.icon;return <article className="stat-card" key={s.label}><div className="stat-top"><span>{s.label}</span><span className={`stat-icon ${s.tone}`}><Icon size={18}/></span></div><strong className="stat-value">{dashboardLoading?'…':s.value}</strong><div className="stat-note"><span className="muted-dot"/>{s.note}</div></article>})}</section>
     <section className="dashboard-grid">
       <article className="panel sales-panel"><div className="panel-heading"><div><span className="eyebrow">PERFORMA</span><h3>Aktivitas penjualan</h3><small className="form-hint">Total periode: {dashboardLoading?'…':formatIDR(trendTotal)}</small></div><select value={period} onChange={e=>setPeriod(e.target.value)}><option value="week">7 hari terakhir</option><option value="month">Bulan ini</option><option value="year">Tahun ini</option></select></div>
-        {dashboardLoading?<div className="table-empty">Memuat tren penjualan…</div>:trend.length===0||trendTotal===0?<div className="table-empty"><strong>Belum ada penjualan paid pada periode ini</strong><span>Grafik akan terisi dari transaksi yang sudah dibayar.</span></div>:<><div className="trend-chart" role="img" aria-label="Grafik penjualan paid per periode">{trend.map((point,i)=><div className="trend-column" key={`${point.label}-${i}`} title={`${point.label}: ${formatIDR(point.value)}`}><div className="trend-bar-track"><i style={{height:`${Math.max(point.value?3:0,point.value/maxTrend*100)}%`}}/></div><span>{point.label}</span></div>)}</div><div className="trend-footnote">{trendTruncated?'Menampilkan maksimal 5.000 transaksi terbaru pada rentang ini. ':''}Nilai dihitung dari penjualan berstatus paid; bukan proyeksi.</div></>}
+        {dashboardLoading?<div className="table-empty">Memuat tren penjualan…</div>:trend.length===0||trendTotal===0?<div className="table-empty"><strong>Belum ada penjualan paid pada periode ini</strong><span>Grafik akan terisi dari transaksi yang sudah dibayar.</span></div>:<><div className="trend-chart" role="img" aria-label="Grafik penjualan paid per periode">{trend.map((point,i)=><div className="trend-column" key={`${point.label}-${i}`} title={`${point.label}: ${formatIDR(point.value)}`}><div className="trend-bar-track"><i style={{height:`${Math.max(point.value?3:0,point.value/maxTrend*100)}%`}}/></div><span>{point.label}</span></div>)}</div><div className="trend-footnote">{trendTruncated?'Data periode terpotong. ':''}Nilai paid dikurangi refund/retur yang telah selesai; bukan proyeksi.</div></>}
       </article>
       <article className="panel allocation-panel"><div className="panel-heading"><div><span className="eyebrow">PEMBAGIAN HASIL</span><h3>Struktur alokasi toko</h3></div><span className="locked-label"><ShieldCheck size={13}/> DIKUNCI</span></div><div className="allocation-total"><strong>15%</strong><span>Bagian toko dari harga jual awal</span></div><div className="allocation-bar"><i className="a-eight"/><i className="a-three"/><i className="a-two"/><i className="a-one"/></div><div className="allocation-list"><div><span className="legend-dot eight"/><span>Gaji & operasional gabungan</span><strong>8%</strong></div><div><span className="legend-dot three"/><span>Campaign sosial</span><strong>3,5%</strong></div><div><span className="legend-dot two"/><span>Zakat</span><strong>2,5%</strong></div><div><span className="legend-dot one"/><span>Bank Collective</span><strong>1%</strong></div></div><p className="panel-footnote">Alokasi bukan otomatis pengeluaran kas.</p></article>
+    </section>
+    <section className="report-mini-grid">
+      <article className="panel"><div className="panel-heading"><div><span className="eyebrow">PERFORMA BRAND</span><h3>Brand terlaris</h3><small className="form-hint">Diurutkan berdasarkan unit terjual; nilai item paid ikut ditampilkan. Unit dan nilai sudah dikurangi retur/refund yang selesai.</small></div></div>
+        {dashboardLoading?<div className="table-empty">Memuat performa Brand…</div>:brandPerformance.length===0?<div className="table-empty">Belum ada item terjual pada periode ini.</div>:<div className="table-wrap"><table className="data-table"><thead><tr><th>BRAND</th><th>UNIT</th><th>NILAI ITEM</th></tr></thead><tbody>{brandPerformance.map((b)=><tr key={b.name}><td><strong>{b.name}</strong></td><td>{b.units.toLocaleString('id-ID')}</td><td>{formatIDR(b.sales)}</td></tr>)}</tbody></table></div>}
+      </article>
+      <article className="panel"><div className="panel-heading"><div><span className="eyebrow">PERFORMA SKU</span><h3>Produk paling laku</h3><small className="form-hint">Diurutkan berdasarkan unit terjual dari transaksi paid; retur belum dikurangkan dari ringkasan gross ini.</small></div></div>
+        {dashboardLoading?<div className="table-empty">Memuat performa SKU…</div>:skuPerformance.length===0?<div className="table-empty">Belum ada produk terjual pada periode ini.</div>:<div className="table-wrap"><table className="data-table"><thead><tr><th>PRODUK / SKU</th><th>BRAND</th><th>UNIT</th><th>NILAI ITEM</th></tr></thead><tbody>{skuPerformance.map((x)=><tr key={x.sku}><td><strong>{x.product}</strong><small>{x.sku}</small></td><td>{x.brand}</td><td>{x.units.toLocaleString('id-ID')}</td><td>{formatIDR(x.sales)}</td></tr>)}</tbody></table></div>}
+      </article>
+      <article className="panel"><div className="panel-heading"><div><span className="eyebrow">MASA TITIP / STOK</span><h3>Brand mendekati batas penyimpanan</h3><small className="form-hint">Lot dengan sisa stok dan tanggal batas maksimal 7 hari atau sudah lewat.</small></div><span className="locked-label">{expiryRows.length} LOT</span></div>
+        {dashboardLoading?<div className="table-empty">Memuat peringatan masa titip…</div>:expiryRows.length===0?<div className="table-empty">Tidak ada lot yang jatuh tempo dalam 7 hari.</div>:<div className="table-wrap"><table className="data-table"><thead><tr><th>BRAND / SKU</th><th>SISA</th><th>BATAS</th><th>STATUS</th></tr></thead><tbody>{expiryRows.slice(0,10).map((x,i)=><tr key={`${x.sku}-${x.expiresAt}-${i}`}><td><strong>{x.brand}</strong><small>{x.sku}</small></td><td>{x.remaining}</td><td>{new Date(x.expiresAt).toLocaleDateString('id-ID',{timeZone:'Asia/Jakarta'})}</td><td>{x.level}</td></tr>)}</tbody></table></div>}
+      </article>
     </section>
     <section className="lower-grid"><article className="panel quick-panel"><div className="panel-heading"><div><span className="eyebrow">AKSES CEPAT</span><h3>Kelola operasional</h3></div></div><div className="quick-grid">{[{label:'Tambah brand',icon:Users,target:'Brand & Pemilik'},{label:'Tambah produk',icon:Package,target:'Produk & SKU'},{label:'Terima barang',icon:Boxes,target:'Penerimaan Barang'},{label:'Buat stock opname',icon:ClipboardCheck,target:'Stock Opname'}].filter(q=>allowed.includes(q.target)).map(q=>{const Icon=q.icon;return <button className="quick-action" key={q.label} onClick={()=>onNavigate(q.target)}><span><Icon size={18}/></span><strong>{q.label}</strong><Plus size={15}/></button>})}</div>{!['Brand & Pemilik','Produk & SKU','Penerimaan Barang','Stock Opname'].some(t=>allowed.includes(t))&&<p className="form-hint">Tidak ada aksi cepat yang tersedia untuk peran Anda.</p>}</article><article className="panel control-panel"><div className="panel-heading"><div><span className="eyebrow">KONTROL SISTEM</span><h3>Fondasi & kesiapan</h3></div><BadgeCheck size={19} className="control-check"/></div><div className="control-row"><span>Autentikasi & organisasi</span><span className="state-pending">Perlu verifikasi staging</span></div><div className="control-row"><span>Database & RLS</span><span className="state-pending">Belum runtime-tested</span></div><div className="control-row"><span>POS &amp; sesi kasir</span><span className="state-pending">Terintegrasi · perlu uji staging</span></div></article></section>
   </>;
@@ -305,7 +365,6 @@ function ModulePlaceholder({ title }: { title:string }) {
     'Penerimaan Barang':'Penerimaan, pemeriksaan kondisi, barang ditolak, dan aktivasi stok tersedia.',
     'Persediaan':'Ledger pergerakan stok, ketersediaan per outlet, retur brand, serta masa penitipan 30 hari.',
     'Stock Opname':'Pemeriksaan stok fisik wajib bulanan, pencatatan selisih, dan persetujuan koreksi.',
-    'POS Kasir':'Terminal checkout kasir dengan sesi laci dan validasi server.',
     'Penjualan':'Riwayat penjualan, snapshot harga, diskon brand, dan pembatalan yang dapat diaudit.',
     'Pembayaran':'Metode pembayaran, bukti transfer, EDC, QRIS, biaya provider, dan rekonsiliasi.',
     'Settlement Brand':'Perhitungan hak brand, potongan yang disetujui, kompensasi, dan pembayaran bulanan.',

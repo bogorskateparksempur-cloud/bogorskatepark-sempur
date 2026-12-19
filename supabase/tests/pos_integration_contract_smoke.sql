@@ -10,8 +10,8 @@ begin
   if v_def not like '%contract_id%''bcm.pos''%' or v_def not like '%contract_version%1%' then
     raise exception 'POS contract identity/version is missing';
   end if;
-  if v_def not like '%schema_revision%24%' or v_def not like '%minimum_schema_revision%24%' then
-    raise exception 'POS contract schema floor is not at revision 24';
+  if v_def not like '%schema_revision%26%' or v_def not like '%minimum_schema_revision%26%' then
+    raise exception 'POS contract schema floor is not at revision 26';
   end if;
   if v_def not like '%brand_share_percent%85%' or v_def not like '%store_share_percent%15%' then
     raise exception 'POS contract does not publish the immutable 85:15 allocation';
@@ -21,5 +21,10 @@ begin
   end if;
   if v_def not like '%read_models%' or v_def not like '%product_variants%' or v_def not like '%payment_tenders%' then
     raise exception 'POS contract does not publish required read-model columns and enums';
+  end if;
+  if v_def not like '%''variant_active_prices'',jsonb_build_array(%'
+     or v_def not like '%''brands'',jsonb_build_array(%'
+     or v_def not like '%''brand_contracts'',jsonb_build_array(%' then
+    raise exception 'POS contract does not publish the active-price view and the brand read models (revision 26)';
   end if;
 end $$;

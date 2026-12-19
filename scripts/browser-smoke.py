@@ -24,8 +24,8 @@ with sync_playwright() as p:
         page.get_by_label('Email akun').fill(os.environ['BCM_QA_CASHIER_EMAIL'])
         page.get_by_label('Kata sandi').fill(os.environ['BCM_QA_CASHIER_PASSWORD'])
         page.get_by_role('button', name='Masuk ke dashboard').click()
-        page.get_by_text('POS Kasir', exact=True).wait_for(timeout=30000)
-        page.get_by_text('POS Kasir', exact=True).click()
+        page.get_by_text('Retur & Refund', exact=True).wait_for(timeout=30000)
+        page.get_by_text('Retur & Refund', exact=True).click()
         page.wait_for_timeout(1500)
         # Do not submit a sale or payment in this smoke test.
         if page.locator('body').inner_text().strip() == '':

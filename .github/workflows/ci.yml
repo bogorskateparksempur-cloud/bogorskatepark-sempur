@@ -29,3 +29,34 @@ jobs:
         run: npm run verify:migrations
       - name: TypeScript and production build
         run: npm run build
+
+  # Real PostgreSQL (same major version as hosted Supabase): replays every migration and runs the CORE <-> POS
+  # sync scenarios as the non-privileged `authenticated` role. See tests/integration/README.md.
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      BCM_TEST_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/postgres
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22.16.0
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: PostgreSQL integration tests
+        run: npm run test:integration
