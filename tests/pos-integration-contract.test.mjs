@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { readdir, readFile } from 'node:fs/promises';
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 
@@ -110,4 +110,23 @@ test('revision 26 adds a server-computed operational summary built on the canoni
   assert.match(guide, /Required database schema revision: `26`/);
   assert.match(guide, /get_pos_operational_sales_summary/);
   assert.match(guide, /amount to collect is the server's `amount_due`/);
+});
+
+test('the contract names the Core release that last changed it and never one newer than this package', async () => {
+  const pkg = JSON.parse(await read('package.json'));
+  const names = (await readdir(new URL('../supabase/migrations/', import.meta.url))).filter((name) => name.endsWith('.sql')).sort();
+  let latest = null;
+  for (const name of names) {
+    const text = await read(`supabase/migrations/${name}`);
+    if (/create or replace function public\.get_pos_integration_contract\(\)/i.test(text)) latest = { name, text };
+  }
+  assert.ok(latest, 'a migration defines get_pos_integration_contract()');
+  const release = latest.text.match(/'server_release','([^']+)'/)?.[1];
+  assert.match(release ?? '', /^\d+\.\d+\.\d+$/, `${latest.name} must advertise a semantic server_release`);
+  const parse = (version) => version.split('.').map(Number);
+  const [a, b] = [parse(release), parse(pkg.version)];
+  const difference = a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
+  assert.ok(difference <= 0, `${latest.name} advertises server_release ${release}, newer than package ${pkg.version}`);
+  // revision 26 shipped with 0.7.23; an older number there would mean the release label was forgotten.
+  assert.ok(parse(release)[1] > 7 || parse(release)[2] >= 23, `${latest.name} still advertises ${release}`);
 });
