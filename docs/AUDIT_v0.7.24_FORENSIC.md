@@ -22,6 +22,9 @@ repository with what is actually live, and prove each claim.
 | T6 | Integration suite modelled only legacy default privileges | Medium | Hosted-defaults mode + CI job |
 | T7 | `fetchAllPages` stopped on a short page; wrong when `max-rows` < page size | Medium | Advance by received rows, stop on empty page |
 | T8 | `supabase/config.toml` major version 15 vs hosted 17.12 | Low | 17 |
+| T9 | Two POS functions on the live project (`get_pos_integration_contract`, `get_pos_operational_sales_summary`) carry CRLF line endings: same definition, pasted from a Windows editor when 026–028 were applied manually | Info | None needed; the new schema-signature tool normalises CRLF |
+
+Verified: the `public` schema of the live project equals the replay of migrations 001–031 — 482 objects (tables, columns, constraints, indexes, triggers, RLS policies, 97 functions with bodies, 9 views) identical; only three platform extensions exist on the live project in addition. Privileges were the only drift (T1, T3).
 
 Verified and unchanged: 73 SECURITY DEFINER functions all have a fixed `search_path`, 0 are executable by `anon`, and each of the
 54 executable by `authenticated` authorizes inside its body (30 `has_permission`, 20 owner-only, 4 identity helpers); RLS is

@@ -27,6 +27,7 @@ No application behaviour changes beyond the items below. Indonesian evidence rep
   catalog/stock/price reads use it with a unique tie-break order (candidate), guarded by a static test over all of `src/`.
 - **Sign-out:** local scope, failures surfaced (candidate); avoids a 403 for ordinary accounts and keeps the other application's
   session alive.
+- **Drift tooling:** `scripts/schema-signature.sql`, `scripts/dump-schema-signature.mjs`, `scripts/compare-schema-signature.mjs` (read-only fingerprint of the `public` schema, replay vs a real project). On the live project: 482 objects identical, no structural drift.
 - `supabase/config.toml`: `major_version = 17`.
 
 ## Compatibility

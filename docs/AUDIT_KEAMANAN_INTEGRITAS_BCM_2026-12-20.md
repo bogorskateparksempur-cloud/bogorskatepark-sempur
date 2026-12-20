@@ -13,7 +13,7 @@ Masukan: dua master prompt dari pemilik (hardening 2026-12-19 dan "two-applicati
 | Area | Status |
 | --- | --- |
 | Hak akses API role (anon/authenticated) pada database | **PASS (lokal) — live sudah lebih ketat dari ledger repo; migrasi 029–031 menyamakan repo dengan live** |
-| Drift ledger live ⇄ repo | **Ditemukan & ditutup di repo** (lihat §3) |
+| Drift live ⇄ repo | Hak akses: **ditemukan & ditutup di repo** (§3, §4). Struktur skema `public`: **tidak ada drift** — 482 objek identik (§4b) |
 | SECURITY DEFINER (73 fungsi) | PASS pada tinjauan statis + data live (§5) |
 | RLS | 60/60 tabel aktif (repo dan live); 0 tabel `FORCE` |
 | Pagination CORE | PASS, diperkuat (§7) |
@@ -41,7 +41,7 @@ Label kesiapan: **READY FOR REVIEW** (kode + tes lokal). Bukan READY FOR PRODUCT
 | Lint | **NOT CONFIGURED** | tidak ada skrip/konfigurasi ESLint di CORE maupun POS |
 | Build produksi | **DITUNDA** | instruksi pemilik; CI GitHub menjalankan build saat PR dibuka |
 | Supabase live (read-only) | PASS | ledger 30 entri, ACL, RLS, fungsi, advisor dibaca; **0 tulis** |
-| Migrasi 026–030 di live | Sudah diterapkan **oleh sesi lain** | 026–028 tercatat tanpa isi statement (`statements NULL`); 029–030 tercatat dengan SQL |
+| Migrasi 026–030 di live | Sudah diterapkan **oleh sesi lain** | 026–028 tercatat tanpa isi statement (`statements NULL`); 029–030 tercatat dengan SQL; skema hasilnya identik dengan repo (§4b) |
 | Auth (leaked-password protection) | **NOT VERIFIED / dinonaktifkan** | pengaturan dashboard |
 | Realtime | Tidak dipakai | publikasi `supabase_realtime` ada tetapi kosong |
 | Netlify | **NOT VERIFIED** | `netlify.toml` ditinjau (statis): `npm run build`, `dist`, Node 22.16.0, fallback SPA, header keamanan; tidak ada akses Netlify |
@@ -58,7 +58,8 @@ Label kesiapan: **READY FOR REVIEW** (kode + tes lokal). Bukan READY FOR PRODUCT
 | T5 | `supabase/config.toml` `major_version = 15`, hosted 17.12 | Tidak diperbarui | Diubah ke 17 |
 | T6 | Suite integrasi hanya memodelkan default privilege lama | Shim lokal meniru perilaku lama | Mode `BCM_TEST_DEFAULT_PRIVILEGES=hosted` + job CI `integration-hosted-defaults` |
 | T7 | `fetchAllPages` berhenti pada halaman pendek; bila `max-rows` < ukuran halaman, baris hilang diam-diam | Asumsi "halaman pendek = halaman terakhir" | Maju sesuai jumlah baris yang diterima, berhenti hanya pada halaman kosong; tes 6/6 |
-| T8 | Sign-out global memicu 403 untuk akun biasa dan mencabut sesi aplikasi lain | `signOut()` bercakupan global | CORE: `scope: 'local'` (kandidat). POS: perbaikan di branch POS |
+| T8 | Sign-out global mencabut sesi aplikasi lain (kandidat juga menyebut 403 untuk akun biasa — belum terverifikasi di hosted) | `signOut()` bercakupan global | CORE: `scope: 'local'` (kandidat). POS: perbaikan v0.18.3 di branch POS |
+| T9 | Dua fungsi POS di live (`get_pos_integration_contract`, `get_pos_operational_sales_summary`) memakai akhiran baris Windows (CRLF); isinya sama dengan repo | Dipasang manual (026–028 tercatat `statements NULL`) dari editor Windows | Tidak perlu perubahan database; alat pembanding baru menormalkan CRLF (§4b) |
 
 ## 4. Keamanan database — ACL sebelum / sesudah
 
@@ -88,6 +89,25 @@ lama = 17 berbeda (hanya 17 fungsi SECURITY INVOKER trigger/helper: lokal `PUBLI
 **Bukti smoke tidak tumpul:** `supabase/tests/api_roles_privilege_hardening_smoke.sql` diuji dengan 17 mutasi (kebocoran
 TRUNCATE/REFERENCES/TRIGGER, default ACL, EXECUTE PUBLIC, DELETE pada payroll_runs/brands, SELECT anon, hak kolom anon, INSERT pada
 view, hilangnya hak tulis yang dibutuhkan aplikasi) — semuanya terdeteksi di kedua mode.
+
+## 4b. Perbandingan skema live ⇄ replay migrasi (read-only)
+
+Alat baru (`scripts/schema-signature.sql`, `scripts/dump-schema-signature.mjs`, `scripts/compare-schema-signature.mjs`) membuat
+tanda tangan md5 per objek schema `public`: tabel/view/sequence (pemilik, flag RLS), kolom (tipe, null, default, identity), constraint,
+indeks, trigger, policy RLS, fungsi (pemilik + definisi lengkap), definisi view, enum, ekstensi. Hak akses (GRANT) tidak termasuk —
+itu tugas smoke §4. Satu `SELECT` baca-saja; tidak menulis apa pun.
+
+Hasil pada 2026-12-20: replay migrasi 001–031 (PostgreSQL 16.15, 482 objek: 97 fungsi, 72 tabel/view/sequence, 69 set kolom,
+60 constraint, 60 indeks, 53 trigger, 59 policy, 9 view) **vs** proyek live (PostgreSQL 17.12): **482 identik, 0 berbeda, 0 hilang,
+0 kelebihan**. Tiga ekstensi hanya ada di live (`pg_cron`, `pg_stat_statements`, `supabase_vault`) — ekstensi platform, informasional.
+Percobaan pertama (tanpa normalisasi CRLF) menunjukkan tepat 2 fungsi berbeda; setelah `CRLF→LF` isinya identik (T9).
+Artinya struktur, policy RLS, trigger, dan isi fungsi di live **sama dengan repo**; satu-satunya drift sebelumnya adalah hak akses (T3).
+
+Cara memakai ulang (misalnya di staging sebelum/sesudah migrasi):
+
+1. `BCM_TEST_DATABASE_URL=<server lokal sekali-pakai> node scripts/dump-schema-signature.mjs replay.json`
+2. jalankan `scripts/schema-signature.sql` pada proyek yang diperiksa (SQL editor atau `psql "$DATABASE_URL" -At -f scripts/schema-signature.sql > live.txt`)
+3. `node scripts/compare-schema-signature.mjs replay.json live.txt` — keluar 0 = tidak ada drift, 1 = drift (daftar objeknya dicetak).
 
 Catatan teknis: PostgREST tidak punya operasi TRUNCATE, jadi paparan TRUNCATE adalah *defence in depth*, bukan serangan satu
 permintaan REST. `ALTER DEFAULT PRIVILEGES … IN SCHEMA` tidak bisa mencabut default `PUBLIC EXECUTE` bawaan PostgreSQL (butuh
