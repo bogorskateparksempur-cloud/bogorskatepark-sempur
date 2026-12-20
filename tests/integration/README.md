@@ -16,6 +16,10 @@ BCM_TEST_DATABASE_URL=postgres://postgres:postgres@127.0.0.1:5432/postgres npm r
 * Each test file creates its own database (about 0.4 s to replay all migrations), so files are independent.
 * `npm test` does not include this folder; CI runs it as a separate job against `postgres:17`, the major version of hosted Supabase.
 * The test database runs in **UTC** like hosted Supabase (a local cluster would otherwise inherit the machine's zone and hide date bugs).
+* `BCM_TEST_DEFAULT_PRIVILEGES` selects the default privileges the database starts with: `legacy` (default; the old Supabase behaviour, every
+  new public object is granted to `anon`/`authenticated`/`service_role`) or `hosted` (what the BCM hosted project applies today: nothing is granted
+  automatically, so only the `GRANT` statements written in the migrations count). CI runs the suite in both modes; run
+  `BCM_TEST_DEFAULT_PRIVILEGES=hosted npm run test:integration` to reproduce the hosted case locally.
 * `supabase/local-shim/00_supabase_compat.sql` is a test-only stand-in for the parts of Supabase that migrations rely on
   (roles, `auth.uid()`, `storage.objects`, the migration ledger). It refuses to run if it detects a real Supabase install.
 

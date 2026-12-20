@@ -64,15 +64,17 @@ test('browser smoke is explicit about login and responsive checks', async () => 
   assert.match(script, /scrollWidth/);
 });
 
-test('migration replay config still includes exactly 29 ordered migrations', async () => {
+test('migration replay config still includes exactly 31 ordered migrations', async () => {
   const files = (await readdir(new URL('supabase/migrations/', root))).filter((x) => x.endsWith('.sql')).sort();
-  assert.equal(files.length, 29);
+  assert.equal(files.length, 31);
   assert.match(files[0], /^202612140001/);
-  assert.match(files.at(-5), /^20261215161930/);
-  assert.match(files.at(-4), /^20261215162000/);
-  assert.match(files.at(-3), /^20261216100000/);
-  assert.match(files.at(-2), /^20261217090000/);
-  assert.match(files.at(-1), /^20261219120000/);
+  assert.match(files.at(-7), /^20261215161930/);
+  assert.match(files.at(-6), /^20261215162000/);
+  assert.match(files.at(-5), /^20261216100000/);
+  assert.match(files.at(-4), /^20261217090000/);
+  assert.match(files.at(-3), /^20261219113038/);
+  assert.match(files.at(-2), /^20261219114058/);
+  assert.match(files.at(-1), /^20261220100000/);
 });
 
 test('staging migration ledger preserves full timestamps for follow-on migrations', async () => {
@@ -95,7 +97,11 @@ test('staging ledger check accepts CLI-style and dashboard/MCP-style ledger rows
   assert.equal(entries[0].version, '202612140001');
   assert.equal(entries[0].stem, '202612140001_foundation');
   assert.equal(entries[0].shortName, 'foundation');
-  assert.equal(entries.at(-5).version, '20261215161930');
+  assert.equal(entries.find((entry) => entry.stem.startsWith('20261215161930_'))?.version, '20261215161930');
+  // The two hardening migrations keep exactly the version and name recorded in the hosted ledger on 2026-12-19, so the
+  // staging runner finds them there instead of reporting them as unapplied.
+  assert.equal(entries.find((entry) => entry.version === '20261219113038')?.shortName, 'harden_revoke_truncate_trigger_references_maintain');
+  assert.equal(entries.find((entry) => entry.version === '20261219114058')?.shortName, 'revoke_delete_hr_payroll_from_api_roles');
   assert.equal(new Set(entries.map((entry) => entry.version)).size, files.length);
 
   const query = missingLedgerQuery(entries);

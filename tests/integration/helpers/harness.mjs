@@ -2,7 +2,8 @@
 //
 // What it does
 //   1. Connects to a THROWAWAY PostgreSQL server (BCM_TEST_DATABASE_URL, superuser) and creates a fresh database.
-//   2. Applies supabase/local-shim/00_supabase_compat.sql (API roles, auth/storage stand-ins).
+//   2. Applies supabase/local-shim/00_supabase_compat.sql (API roles, auth/storage stand-ins) and, when
+//      BCM_TEST_DEFAULT_PRIVILEGES=hosted, 01_hosted_default_privileges.sql (no automatic grants, like the hosted project).
 //   3. Replays every file in supabase/migrations/ in order, one transaction per file, like `supabase db reset`.
 //   4. Hands out "sessions" that run SQL exactly the way PostgREST does: one transaction per request,
 //      `SET LOCAL ROLE <jwt role>` and the JWT claims in request.jwt.claims, so RLS policies, column grants,
@@ -22,6 +23,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 export const CORE_ROOT = path.resolve(here, '..', '..', '..');
 export const MIGRATIONS_DIR = path.join(CORE_ROOT, 'supabase', 'migrations');
 export const SHIM_FILE = path.join(CORE_ROOT, 'supabase', 'local-shim', '00_supabase_compat.sql');
+export const HOSTED_DEFAULTS_FILE = path.join(CORE_ROOT, 'supabase', 'local-shim', '01_hosted_default_privileges.sql');
 
 const DB_PREFIX = 'bcm_it_';
 const CLUSTER_LOCK_KEY = 7435901; // serialises role/database creation when test files run in parallel
@@ -29,6 +31,18 @@ const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '::1', '[::1]']);
 const API_ROLES = new Set(['anon', 'authenticated', 'service_role']);
 
 export { PostgrestError };
+
+/**
+ * Which default privileges the test database starts with: 'legacy' (old Supabase behaviour: new objects are granted to
+ * the API roles automatically) or 'hosted' (what the BCM hosted project does today: nothing is granted automatically).
+ */
+export function defaultPrivilegeMode(env = process.env) {
+  const mode = String(env.BCM_TEST_DEFAULT_PRIVILEGES ?? 'legacy').trim().toLowerCase() || 'legacy';
+  if (mode !== 'legacy' && mode !== 'hosted') {
+    throw new Error(`BCM_TEST_DEFAULT_PRIVILEGES must be "legacy" or "hosted", got "${mode}".`);
+  }
+  return mode;
+}
 
 export function integrationDatabaseUrl(env = process.env) {
   return String(env.BCM_TEST_DATABASE_URL ?? '').trim();
@@ -99,6 +113,7 @@ export async function createTestDatabase(options = {}) {
     await setup.connect();
     try {
       await setup.query(await readFile(SHIM_FILE, 'utf8'));
+      if (defaultPrivilegeMode() === 'hosted') await setup.query(await readFile(HOSTED_DEFAULTS_FILE, 'utf8'));
     } finally {
       await setup.end();
     }
