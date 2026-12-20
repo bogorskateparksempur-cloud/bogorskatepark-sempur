@@ -117,7 +117,7 @@ statis menegakkannya untuk fungsi SECURITY DEFINER.
 ## 5. Audit SECURITY DEFINER
 
 73 fungsi SECURITY DEFINER di live: semua dimiliki `postgres`, semua memakai `search_path` tetap (68 `public, pg_temp`; 4
-`public, storage, pg_temp`; 1 `public, auth, pg_temp`), **0** dapat di-EXECUTE `anon`, tidak ada SQL dinamis, 29 memakai kunci baris.
+`public, storage, pg_temp`; 1 `public, auth, pg_temp`), **0** dapat di-EXECUTE `anon`, tidak ada SQL dinamis, 32 memakai kunci baris (`FOR UPDATE`).
 54 dapat di-EXECUTE `authenticated` (WARN advisor "by design"); 19 internal (trigger/posting) tidak dapat dipanggil lewat API.
 
 Dari 54 fungsi yang dapat dipanggil user login, **setiap fungsi punya otorisasi di dalam badan fungsi** (diperiksa pada replay
@@ -176,9 +176,16 @@ disengaja dan terpisah dari rilis ini.
 Jalur: `create_sale_draft_pos` → `record_sale_payment` → `finalize_paid_sale` (+ `reconcile_unknown_sale_payment` untuk non-tunai,
 `record_sale_receipt_print`). Terbukti pada suite integrasi (PostgreSQL sungguhan, peran `authenticated`, RLS berlaku): satu
 penjualan = satu pembayaran = satu pengurangan stok = satu jurnal seimbang 85:15; replay kunci idempotensi tidak menggandakan;
-payload berbeda dengan kunci sama ditolak; 8–12 permintaan serentak dan dua terminal paralel; harga dihitung server; terminal
-dengan harga basi ditolak/disesuaikan; gagal cetak tidak menghilangkan transaksi (struk dicatat terpisah). **R1** (dua terminal
-menjual unit terakhir) tetap keputusan pemilik — didokumentasikan dan dipin oleh tes.
+payload berbeda dengan kunci sama, kasir lain, atau client id yang dipakai ulang ditolak; 8 draft serentak dengan kunci sama
+menghasilkan satu penjualan, 6 pembayaran serentak kunci sama menghasilkan satu pembayaran, 6 pembayaran serentak berkunci
+berbeda hanya satu diterima (sisanya ditolak sebagai kelebihan bayar), 6 finalisasi serentak mengurangi stok dan membuat jurnal
+sekali; dua terminal berjualan paralel tanpa selisih stok; jumlah selalu dihitung server (harga naik setelah terminal memuat →
+membayar total lama hanya menghasilkan pembayaran sebagian yang harus dilunasi dengan sisa dari server; harga turun → membayar
+total lama ditolak); buku akuntansi rekonsiliasi setelah semua lalu lintas itu.
+Pencetakan struk terjadi setelah penjualan lunas dan dicatat lewat RPC terpisah (`record_sale_receipt_print`; tes POS
+`receipt-print.test.mjs` mengunci alur audit-cetak). **Perilaku printer fisik saat gagal cetak: NOT VERIFIED** (butuh perangkat).
+**R1** (dua terminal menjual unit terakhir) tetap keputusan pemilik — didokumentasikan dan dipin oleh tes yang berlabel
+"KNOWN LIMITATION R1".
 
 ## 10. Retur / refund
 
