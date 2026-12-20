@@ -20,7 +20,7 @@ jobs:
         with:
           node-version: 22.16.0
       - name: Install dependencies
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
       - name: Run automated tests
         run: npm test
       - name: Static SQL audit
@@ -57,6 +57,39 @@ jobs:
         with:
           node-version: 22.16.0
       - name: Install dependencies
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
       - name: PostgreSQL integration tests
+        run: npm run test:integration
+
+  # Same suite with the default privileges the BCM hosted project applies today (nothing is granted to anon/authenticated
+  # automatically). Passing here and in `integration` proves the migrations carry every grant the applications need and
+  # that nothing depends on an environment-specific default. See tests/integration/README.md.
+  integration-hosted-defaults:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      BCM_TEST_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/postgres
+      BCM_TEST_DEFAULT_PRIVILEGES: hosted
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22.16.0
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+      - name: PostgreSQL integration tests (hosted default privileges)
         run: npm run test:integration

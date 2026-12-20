@@ -20,8 +20,20 @@ test('fetchAllPages returns every row with no gaps or duplicates across page bou
 });
 
 test('fetchAllPages stays correct when the API caps responses below the page size', async () => {
-  // pageSize 500 <= maxRows 1000 is the supported configuration; a smaller cap would end paging early.
   assert.equal((await fetchAllPages(fakeQuery(1800, 1000), 500)).length, 1800);
+  // A project whose PostgREST max-rows is LOWER than the page size must not end paging early or skip rows.
+  for (const [total, maxRows, pageSize] of [[1800, 100, 500], [250, 1, 500], [999, 7, 50], [500, 500, 500], [0, 10, 500]]) {
+    const rows = await fetchAllPages(fakeQuery(total, maxRows), pageSize);
+    assert.equal(rows.length, total, `total ${total} maxRows ${maxRows} pageSize ${pageSize}`);
+    assert.deepEqual(rows.map((r) => r.id), Array.from({ length: total }, (_, i) => i));
+  }
+});
+
+test('fetchAllPages makes one request per page plus a single empty confirmation request', async () => {
+  let calls = 0;
+  const q = { range: async (from, to) => { calls += 1; const n = Math.max(0, Math.min(to - from + 1, 1000, 1200 - from)); return { data: Array.from({ length: n }, (_, i) => ({ id: from + i })), error: null }; } };
+  assert.equal((await fetchAllPages(q, 500)).length, 1200);
+  assert.equal(calls, 4); // 500 + 500 + 200 + empty
 });
 
 test('fetchAllPagesResult surfaces errors in the supabase-js shape instead of throwing', async () => {
