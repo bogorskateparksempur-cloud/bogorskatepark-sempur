@@ -45,7 +45,7 @@ test('existing cashier session, server allocation and 85\/15 controls remain in 
  assert.match(sales,/rpc\('open_cashier_session'/);assert.match(sales,/rpc\('close_cashier_session'/);assert.match(sales,/Buka sesi kasir terlebih dahulu/);assert.match(salesSql,/v_brand_entitlement := \(v_price\*0\.85\*v_qty\)-v_discount_amount/);assert.match(salesSql,/internal_allocation/);assert.match(salesSql,/store_share_percent',15/);
 });
 test('POS source checkpoint includes only ordered additive migrations',()=>{
- const files=readdirSync(new URL('../supabase/migrations/',import.meta.url)).filter(x=>x.endsWith('.sql')).sort();assert.equal(files.length,31);assert.equal(files.at(-1),'20261220100000_api_role_least_privilege_alignment.sql');assert.equal(files.at(-2),'20261219114058_revoke_delete_hr_payroll_from_api_roles.sql');assert.equal(files.at(-3),'20261219113038_harden_revoke_truncate_trigger_references_maintain.sql');assert.equal(files.at(-4),'20261217090000_pos_operational_sales_summary.sql');
+ const files=readdirSync(new URL('../supabase/migrations/',import.meta.url)).filter(x=>x.endsWith('.sql')).sort();assert.equal(files.length,32);assert.equal(files.at(-1),'20261221090000_bi_inventory_analytics_readonly.sql');assert.equal(files.at(-2),'20261220100000_api_role_least_privilege_alignment.sql');assert.equal(files.at(-3),'20261219114058_revoke_delete_hr_payroll_from_api_roles.sql');assert.equal(files.at(-4),'20261219113038_harden_revoke_truncate_trigger_references_maintain.sql');assert.equal(files.at(-5),'20261217090000_pos_operational_sales_summary.sql');
 });
 
 test('stale close reservation is recovered only after server confirms open',()=>{

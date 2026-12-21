@@ -27,7 +27,7 @@ test('shipped migrations: zero structural security/integrity errors (source-leve
 
 test('auditor actually parsed the schema (guards against a vacuous PASS)', async () => {
   const { summary } = await auditMigrations(MIGRATIONS);
-  assert.equal(summary.migrations, 31);
+  assert.equal(summary.migrations, 32);
   assert.ok(summary.tables >= 60, `tables parsed: ${summary.tables}`);
   assert.equal(summary.tablesWithRls, summary.tables, 'every public table must have RLS enabled');
   assert.ok(summary.securityDefiner >= 72, `security definer functions parsed: ${summary.securityDefiner}`);
@@ -47,6 +47,8 @@ create policy anon_read on public.leaky for select to anon using (id is not null
 grant select on public.leaky to anon;
 create or replace function public.bad_rpc() returns void language plpgsql security definer as $$ begin perform 1; end; $$;
 grant execute on function public.bad_rpc() to authenticated;
+create or replace function public.bad_invoker_rpc() returns integer language sql stable set search_path = public as $$ select 1 $$;
+grant execute on function public.bad_invoker_rpc() to authenticated;
 create view public.leaky_view as select * from public.leaky;
 drop table public.leaky;
 delete from public.journal_lines;
@@ -54,7 +56,7 @@ delete from public.journal_lines;
     const { findings } = await auditMigrations(dir);
     const rules = new Set(findings.map((f) => f.rule));
     for (const expected of ['rls-missing', 'money-float', 'fk-cascade', 'idempotency-not-unique', 'policy-permissive', 'grant-anon',
-      'sd-no-search-path', 'sd-no-revoke', 'sd-rpc-no-authz', 'view-no-security-invoker', 'destructive-statement', 'append-only-guard-missing']) {
+      'sd-no-search-path', 'sd-no-revoke', 'invoker-rpc-no-revoke', 'sd-rpc-no-authz', 'view-no-security-invoker', 'destructive-statement', 'append-only-guard-missing']) {
       assert.ok(rules.has(expected), `rule "${expected}" did not fire; fired: ${[...rules].join(', ')}`);
     }
   } finally {
@@ -74,6 +76,9 @@ test('negative control: a compliant migration produces no errors', async () => {
       `create or replace function public.ok_rpc() returns void language plpgsql security definer set search_path = public, pg_temp as $$ begin if auth.uid() is null then raise exception 'x'; end if; end; $$;`,
       'revoke all on function public.ok_rpc() from public, anon;',
       'grant execute on function public.ok_rpc() to authenticated;',
+      `create or replace function public.ok_invoker_rpc() returns integer language sql stable set search_path = public, pg_temp as $$ select 1 $$;`,
+      'revoke all on function public.ok_invoker_rpc() from public, anon;',
+      'grant execute on function public.ok_invoker_rpc() to authenticated;',
       'create view public.ok_view with (security_invoker=true) as select id from public.ok_table;',
       ...guards.map((g) => `create trigger ${g}_guard before update or delete on public.${g} for each row execute function public.guard_fn();`),
     ].join('\n');

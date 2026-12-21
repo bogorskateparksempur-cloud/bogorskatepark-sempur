@@ -15,7 +15,7 @@ const proposals = (await readdir(proposedDir)).filter((f) => /^P\d+_.*\.sql$/.te
 test('proposals exist, are labelled UNVERIFIED and are NOT part of the migration chain', async () => {
   assert.deepEqual(proposals.map((f) => f.slice(0, 2)), ['P1', 'P3']);
   const chain = (await readdir(migrationsDir)).filter((f) => f.endsWith('.sql'));
-  assert.equal(chain.length, 31, 'the shipped chain includes 31 ordered migrations; POS payment evidence access, the POS operational summary and the three API-role privilege migrations (hardening x2, least privilege) are promoted');
+  assert.equal(chain.length, 32, 'the shipped chain includes 32 ordered migrations; the read-only analytics layer, POS payment evidence access, the POS operational summary and the three API-role privilege migrations (hardening x2, least privilege) are promoted');
   for (const f of proposals) {
     const sql = await readFile(join(proposedDir, f), 'utf8');
     assert.match(sql, /UNVERIFIED/);

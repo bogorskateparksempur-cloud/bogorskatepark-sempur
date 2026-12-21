@@ -64,17 +64,18 @@ test('browser smoke is explicit about login and responsive checks', async () => 
   assert.match(script, /scrollWidth/);
 });
 
-test('migration replay config still includes exactly 31 ordered migrations', async () => {
+test('migration replay config still includes exactly 32 ordered migrations', async () => {
   const files = (await readdir(new URL('supabase/migrations/', root))).filter((x) => x.endsWith('.sql')).sort();
-  assert.equal(files.length, 31);
+  assert.equal(files.length, 32);
   assert.match(files[0], /^202612140001/);
-  assert.match(files.at(-7), /^20261215161930/);
-  assert.match(files.at(-6), /^20261215162000/);
-  assert.match(files.at(-5), /^20261216100000/);
-  assert.match(files.at(-4), /^20261217090000/);
-  assert.match(files.at(-3), /^20261219113038/);
-  assert.match(files.at(-2), /^20261219114058/);
-  assert.match(files.at(-1), /^20261220100000/);
+  assert.match(files.at(-8), /^20261215161930/);
+  assert.match(files.at(-7), /^20261215162000/);
+  assert.match(files.at(-6), /^20261216100000/);
+  assert.match(files.at(-5), /^20261217090000/);
+  assert.match(files.at(-4), /^20261219113038/);
+  assert.match(files.at(-3), /^20261219114058/);
+  assert.match(files.at(-2), /^20261220100000/);
+  assert.match(files.at(-1), /^20261221090000/);
 });
 
 test('staging migration ledger preserves full timestamps for follow-on migrations', async () => {

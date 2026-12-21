@@ -196,6 +196,16 @@ export async function auditMigrations(dir) {
     }
   }
 
+  // ---- RPC-reachable SECURITY INVOKER functions: an explicit grant to authenticated must come with an explicit REVOKE from
+  //      PUBLIC and anon (defence in depth: the default privileges of a project can change, the migration must not depend on them) ----
+  for (const [name, def] of functions) {
+    if (/security definer/.test(def.t) || /returns trigger/.test(def.t)) continue; // SECURITY DEFINER is covered above
+    if (!grantedAuth.has(name)) continue;
+    if (!revokedPublic.has(name) || !revokedAnon.has(name)) {
+      add('invoker-rpc-no-revoke', 'error', def.file, def.line, name, 'function granted to authenticated lacks an explicit REVOKE from PUBLIC and anon');
+    }
+  }
+
   // ---- views must run with the caller's privileges ----
   for (const v of views) {
     if (!/security_invoker\s*=\s*(true|on)/.test(v.t)) add('view-no-security-invoker', 'error', v.file, v.line, v.t.slice(0, 70), 'view without security_invoker bypasses RLS of underlying tables');
