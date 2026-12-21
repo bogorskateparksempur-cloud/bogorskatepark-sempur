@@ -216,6 +216,28 @@ describe('analytics layer (read-only BI and inventory functions)', () => {
       }
     });
 
+    test('the screen has a label for every stock movement type and journal source type the schema allows, and for every class the database returns', async () => {
+      const labels = await import('../../src/features/analytics/analyticsLogic.mjs');
+      const allowed = async (constraint) => {
+        const rows = await db.sql(`select pg_get_constraintdef(oid) as def from pg_constraint where conname = $1`, [constraint]);
+        assert.equal(rows.length, 1, `${constraint} exists`);
+        return [...rows[0].def.matchAll(/'([a-z_]+)'::text/g)].map((match) => match[1]);
+      };
+      const movementTypes = await allowed('stock_ledger_movement_type_check');
+      const sources = await allowed('journal_entries_source_type_check');
+      assert.ok(movementTypes.length >= 9 && sources.length >= 9, 'the constraint lists were really parsed');
+      for (const type of [...movementTypes, 'opening_balance']) assert.ok(type in labels.MOVEMENT_TYPE_LABELS, `movement type ${type} has a label`);
+      for (const source of sources) assert.ok(source in labels.JOURNAL_SOURCE_LABELS, `journal source ${source} has a label`);
+      for (const type of movementTypes) assert.notEqual(labels.movementTypeLabel(type), type, `${type} is translated, not shown raw`);
+      for (const source of sources) assert.notEqual(labels.journalSourceLabel(source), source);
+      // Every class the position function can return has a label as well.
+      const classes = new Set((await owner.rpc('analytics_inventory_position', {})).map((row) => row.movement_class));
+      for (const cls of classes) assert.notEqual(labels.movementClassLabel(cls), 'Tidak diketahui', `class ${cls} has a label`);
+      // The stock card's first row is the opening balance and carries the type the screen expects.
+      const card = await owner.rpc('analytics_stock_card', { p_variant_id: variants.hm, p_from: addDays(today, -2), p_to: today });
+      assert.equal(card[0].movement_type, 'opening_balance');
+    });
+
     test('they run inside a READ ONLY transaction (they never write)', async () => {
       const rows = await owner.rows(`select * from public.analytics_sales_summary($1::date, $2::date)`, [addDays(today, -2), today], { readOnly: true });
       assert.equal(rows.length, 1);
