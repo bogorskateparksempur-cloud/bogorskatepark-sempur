@@ -31,6 +31,8 @@
 *{box-sizing:border-box}
 body{margin:0;min-width:320px;min-height:100vh}
 button,input,select{font:inherit}
+input,select,textarea{background-color:var(--raised);color:var(--ink)}
+input::placeholder,textarea::placeholder{color:var(--faint);opacity:1}
 button{cursor:pointer}
 button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 ::selection{background:#2f5a42;color:#fff}

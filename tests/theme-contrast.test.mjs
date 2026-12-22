@@ -200,3 +200,13 @@ test('touch devices: inputs are 16px so iOS does not zoom, and search boxes show
 test('keyboard focus ring uses the focus token and is visible on every surface', () => {
   assert.match(tokensCss, /button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible\{outline:3px solid var\(--focus\)/);
 });
+
+test('form fields have a dark base: raised fill, light text, readable placeholders (no browser-default grey boxes)', () => {
+  const base = parseCss(tokensCss).find((rule) => rule.selector === 'input,select,textarea');
+  assert.ok(base, 'base rule for form fields exists in tokens.css');
+  assert.equal(declOf(base, 'background-color').value, 'var(--raised)');
+  assert.equal(declOf(base, 'color').value, 'var(--ink)');
+  const placeholder = parseCss(tokensCss).find((rule) => rule.selector.includes('::placeholder'));
+  assert.equal(declOf(placeholder, 'color').value, 'var(--faint)');
+  assert.ok(contrast(tokenColor('--faint'), tokenColor('--raised')) >= 4.5, 'placeholder text is readable on a field');
+});
