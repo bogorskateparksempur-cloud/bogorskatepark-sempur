@@ -3,7 +3,7 @@
 .analytics-toolbar{flex-wrap:wrap;margin-bottom:14px}
 .analytics-params{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}
 .analytics-params label{display:grid;gap:4px;font-size:11px;font-weight:700;color:var(--muted)}
-.analytics-params input,.analytics-params select,.analytics-filters input,.analytics-filters select{min-height:36px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink);font-size:12px}
+.analytics-params input,.analytics-params select,.analytics-filters input,.analytics-filters select{min-height:36px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--raised);color:var(--ink);font-size:12px}
 .analytics-params input[type=number]{width:96px}
 .analytics-filters{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:12px 19px;border-bottom:1px solid var(--line)}
 .analytics-filters input[type=search]{min-width:220px}
@@ -24,7 +24,7 @@
 .bar-chart .bar{fill:var(--chart-bar)}
 .bar-chart .bar-inner{fill:var(--chart-inner)}
 .bar-chart .bar-axis{stroke:var(--line);stroke-width:1}
-.bar-chart .bar-label{fill:var(--muted);font-size:10px}
+.bar-chart .bar-label{fill:var(--muted);font-size:11px}
 .analytics-legend{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin-top:6px;font-size:11px;color:var(--muted)}
 .analytics-legend .swatch{display:inline-block;width:10px;height:10px;margin-right:5px;border-radius:2px}
 .analytics-legend .swatch.bar{background:var(--chart-bar)}

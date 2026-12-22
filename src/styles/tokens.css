@@ -1,2 +1,36 @@
 @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap');
-:root{font-family:'DM Sans',sans-serif;color:#252a26;background:#f6f5f1;font-synthesis:none;text-rendering:optimizeLegibility;--ink:#252a26;--muted:#858a83;--line:#e8e7e0;--paper:#fff;--canvas:#f6f5f1;--green:#435e4e;--green-dark:#2f4739;--green-soft:#edf2ed;--sand:#c9a879;--shadow:0 10px 34px rgba(37,42,38,.045);--radius:18px;--warn:#8a5a12;--warn-soft:#fbf4e6;--warn-line:#ecd9b4;--chart-bar:var(--green);--chart-inner:var(--sand)}*{box-sizing:border-box}body{margin:0;min-width:320px;min-height:100vh}button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid rgba(67,94,78,.25);outline-offset:2px}::selection{background:#dce7dd;color:#23352a}
+/* DARK PREMIUM BLACK theme (P3).
+   Every colour used by app.css and analytics.css comes from these tokens. tests/theme-contrast.test.mjs
+   checks the text/surface pairs (WCAG AA 4.5:1) and fails on a light background or a stray hex colour.
+   Receipt and print paper (.receipt-print-area, .print-document, @media print) stay light on purpose. */
+:root{
+  color-scheme:dark;
+  font-family:'DM Sans',sans-serif;color:var(--ink);background:var(--canvas);font-synthesis:none;text-rendering:optimizeLegibility;
+
+  /* surfaces, darkest to lightest */
+  --canvas:#0a0b0a;--paper:#121412;--surface:var(--paper);--raised:#171a17;--hover:#1e221e;
+  --soft-green:#16261c;--soft-sand:#2a2214;--soft-red:#2c1815;--soft-blue:#14202a;--soft-lavender:#201c2c;
+  --art:#0c1510;--bar:#0f1d17;--scrim:rgba(0,0,0,.66);
+
+  /* lines */
+  --line:#262b26;--line-hover:#58625a;--green-line:#2a4a36;--sand-line:#5a4720;--red-line:#5a2a25;
+
+  /* text */
+  --ink:#ecebe5;--ink-2:#c9cdc6;--muted:#a0a89f;--faint:#8c948b;--on-accent:#ffffff;
+  --green-text:#8dc3a0;--sand-text:#d9bf94;--red-text:#f2988d;--blue-text:#93b6d0;--lavender-text:#bbb0d6;
+
+  /* accents */
+  --green:#3f6b52;--green-dark:#4a7a5e;--sand:#c9a879;
+  --focus:#8dc3a0;--focus-ring:rgba(141,195,160,.22);
+
+  /* names that existing rules already use */
+  --green-soft:var(--soft-green);--warn:#e3b865;--warn-soft:var(--soft-sand);--warn-line:var(--sand-line);
+  --chart-bar:#5f9c78;--chart-inner:var(--sand);
+  --shadow:0 10px 34px rgba(0,0,0,.5);--radius:18px;
+}
+*{box-sizing:border-box}
+body{margin:0;min-width:320px;min-height:100vh}
+button,input,select{font:inherit}
+button{cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+::selection{background:#2f5a42;color:#fff}
